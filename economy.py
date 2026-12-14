@@ -1,4 +1,4 @@
-"""Server-side rules for TashBoss 0.5."""
+"""Server-side rules for BOYAKA 1.0."""
 from math import ceil
 
 PRICES = [35,160,650,2700,12500,65000,280000,1250000,6200000,32000000,160000000,900000000]
@@ -15,28 +15,74 @@ def earn(s,n):
     s['total']+=n
     s['b']+=n
 
+ITEMS=[250,2500,18000,90000,800000,9000000,12000,150000,2500000,30000000,600,40000,150000000,500000000]
+BONUS=[5,8,10,12,15,20,8,12,16,25,5,10,30,40]
+PLANS=[(100,300,20),(5000,1800,1500),(100000,7200,50000)]
+def day_of(t):return (t+18000)//86400
+def week_of(t):return (day_of(t)+3)//7
+
+def trio(day):
+    pool=list(range(12))
+    mask=0
+    for _ in range(3):
+        day=day*48271%2147483647
+        mask|=1<<pool.pop(day%len(pool))
+    return mask
+
 def income(s,i):
-    return s['l'][i]*PROFIT[i]*(1+s['man'][i])*(1+s['up'][i])*(1+s['partners'])
+    base=s['l'][i]*PROFIT[i]*(1+s['partners'])
+    return ((base*(100+s.get('bonus',0))+99)//100)*(1+s['man'][i])*(1+s['up'][i])
+
+def event_index(s,t):
+    count=sum(map(bool,s['l']))
+    return (((t//900+17)*48271%2147483647)%count) if count else -1
 
 def step(s,t,a,i=None):
+    for k,v in dict(items=0,bonus=0,plan=-1,end=0,region=-1,slot=-1,hot=-1,until=0,week=-1,weekly=0,
+                    comboDay=-1,raised=0,solved=0,won=0,hint=-1).items():s.setdefault(k,v)
+    t=max(t,s['t'])
+    day=day_of(t)
+    if s['week']!=week_of(t):s.update(week=week_of(t),weekly=0)
+    if s['comboDay']!=day:s.update(comboDay=day,raised=0,solved=0,won=0,hint=-1)
     before=s['b']
-    elapsed=max(0,t-s['t'])
-    s['t']=max(t,s['t'])
-    s['e']=min(120,s['e']+elapsed*2)
+    start_total=s['total']
+    elapsed=t-s['t']
     d=min(7200,elapsed)
+    extra=max(0,min(d,s['until']-s['t']))
+    s['t']=t
+    s['e']=min(120,s['e']+elapsed*2)
     levels=s['l']
     for j,v in enumerate(levels):
-        if not v: continue
+        if not v:continue
         period=(4+2*(j%4))//(1+s['man'][j])
         cycles,left=divmod(s['phase'][j]+d,period)
         s['phase'][j]=left
-        s['bank'][j]+=d*income(s,j)
+        boosted=extra if s['hot']==j else 0
+        base=income(s,j)
+        s['bank'][j]+=(d+9*boosted)*base
         if cycles:
-            remain=left*income(s,j)
+            remain=(left+9*max(0,boosted-(d-left)))*base
             earn(s,s['bank'][j]-remain)
             s['bank'][j]=remain
     away=s['b']-before
     rate=sum(income(s,j) for j in range(12))
+    if type(i) is int:
+        if a=='item' and 0<=i<len(ITEMS) and not s['items']>>i&1 and s['b']>=ITEMS[i]:
+            s['items']|=1<<i
+            s['bonus']+=BONUS[i]
+            s['b']-=ITEMS[i]
+        if a=='project' and s['plan']==-1 and 0<=i<len(PLANS) and s['b']>=PLANS[i][0]:
+            s.update(b=s['b']-PLANS[i][0],plan=i,end=t+PLANS[i][1])
+        if a=='event' and i>=0 and i==event_index(s,t) and s['slot']!=t//900 and t>=s['until']:
+            s.update(hot=i,until=t+60,slot=t//900)
+        if a=='guess' and 0<i<4096 and i.bit_count()==3 and not s['solved']:
+            s['hint']=(trio(day)&i).bit_count()
+            if s['hint']==3:s['solved']=i
+        if a=='region' and 0<=i<14 and s['region']==-1:s['region']=i
+    if a=='collect' and s['plan']>=0 and s['end']<=t:
+        principal,_,profit=PLANS[s['plan']]
+        s.update(plan=-1,end=0,b=s['b']+principal)
+        earn(s,profit)
     if a=='tap' and s['e']>0:
         if s.get('second')!=t: s.update(second=t,clicks=0)
         if s['clicks']<12:
@@ -55,11 +101,13 @@ def step(s,t,a,i=None):
             if price<=s['b']:
                 s['b']-=price
                 levels[i]+=count
+                if count:s['raised']|=1<<i
         if a in ('up','man') and levels[i] and not s[a][i]:
             price=PRICES[i]*(3 if a=='man' else 5)
             if price<=s['b']:
                 s['b']-=price
                 s[a][i]=1
+                s['raised']|=1<<i
                 if a=='man':s['phase'][i]//=2
         if a=='task' and i<3 and (s['taps']>=25,levels[0]>0,rate>=10)[i] and not s['done']&(1<<i):
             s['done']|=1<<i
@@ -83,7 +131,14 @@ def step(s,t,a,i=None):
         s['gems']-=3
         earn(s,300*rate)
     if a=='invest' and type(i) is int and i==s['partners'] and i<5 and all(levels[:6+i]):
-        s.update(b=35,e=120,partners=i+1,**{k:[0]*12 for k in VECTORS})
+        s.update(hot=-1,until=0,b=35,e=120,partners=i+1,**{k:[0]*12 for k in VECTORS})
     if a=='boost' and t>=s['boost'] and s['e']<=60:
         s.update(e=s['e']+60,boost=t+60)
+    for j,n in enumerate(levels):
+        if n>=20:s['raised']|=1<<j
+    if a=='combo' and s['solved'] and not s['won'] and (s['raised']&s['solved'])==s['solved']:
+        earn(s,max(500,rate*600))
+        s['gems']+=5
+        s['won']=1
+    s['weekly']+=s['total']-start_total
     return away

@@ -6,7 +6,7 @@ import httpx,firebase_admin
 from firebase_admin import credentials,firestore
 from fastapi import FastAPI,HTTPException,Request
 from fastapi.responses import FileResponse
-from economy import fresh,step
+from economy import fresh,step,week_of
 
 TOKEN=os.getenv('TELEGRAM_TOKEN','').strip()
 HOST='tashboss.onrender.com'
@@ -129,8 +129,12 @@ app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 def home():
     return FileResponse(Path(__file__).with_name('index.html'),headers={'Cache-Control':'no-store'})
 
+@app.get('/ranks.webp')
+def ranks():
+    return FileResponse(Path(__file__).with_name('ranks.webp'),media_type='image/webp')
+
 @app.get('/health')
-def health():return {'version':'0.9.1','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
+def health():return {'version':'1.0','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
 
 @app.post('/telegram/boyakagame')
 async def hook(request:Request):
@@ -140,8 +144,10 @@ async def hook(request:Request):
     chat=msg.get('chat') or {}
     cmd=(msg.get('text') or '').lower().split()
     if chat.get('type')!='private' or not cmd or cmd[0] not in ('/start','/start@'+NEW_BOT.lower()):return {}
+    link=BASE
+    if len(cmd)>1 and re.fullmatch('[0-9a-f]{20}',cmd[1]):link+='/?ref='+cmd[1]
     return dict(method='sendMessage',chat_id=chat['id'],text='Добро пожаловать в BOYAKA! Зарабатывай игровые BYK, открой самсахону и построй свою бизнес-империю.',
-                reply_markup={'inline_keyboard':[[{'text':'Играть в BOYAKA','web_app':{'url':BASE}}]]})
+                reply_markup={'inline_keyboard':[[{'text':'Играть в BOYAKA','web_app':{'url':link}}]]})
 
 def auth(raw,t):
     if not isinstance(raw,str) or len(raw)>10000:raise HTTPException(403)
@@ -162,10 +168,20 @@ def auth(raw,t):
         return str(uid),p.get('start_param','')
     except (KeyError,ValueError,TypeError):raise HTTPException(403)
 
+def public(v):
+    state=v.get('state',{})
+    return dict(code=v['code'],score=v['score'],items=state.get('items',0),
+                region=state.get('region',-1),owned=sum(bool(x) for x in state.get('l',[])))
+
 def persist(uid,ref,t,a,i):
+    from google.cloud.firestore_v1.base_query import FieldFilter
     client=database()
-    players=client.collection('artifacts').document(APP_ID).collection('tashboss_v05')
+    root=client.collection('artifacts').document(APP_ID)
+    players=root.collection('tashboss_v05')
     doc=players.document(uid)
+    week=root.collection('boyaka_weeks').document(str(week_of(t)))
+    def match(code,tx=None):
+        return players.where(filter=FieldFilter('code','==',code)).limit(1).get(transaction=tx)
     @firestore.transactional
     def apply(tx):
         snap=doc.get(transaction=tx)
@@ -176,17 +192,40 @@ def persist(uid,ref,t,a,i):
         else:
             s=fresh(t)
             code=secrets.token_hex(10)
-            if re.fullmatch('[0-9a-f]{20}',ref):
-                from google.cloud.firestore_v1.base_query import FieldFilter
-                matches=players.where(filter=FieldFilter('code','==',ref)).limit(1).get(transaction=tx)
-                if matches and matches[0].id!=uid:
-                    tx.update(matches[0].reference,{'state.refs':firestore.Increment(1)})
+            values={}
+            if isinstance(ref,str) and re.fullmatch('[0-9a-f]{20}',ref):
+                matches=match(ref,tx)
+                if matches and matches[0].id!=uid:values['parent']=ref
+        old_region=s.get('region',-1)
+        previous=s.get('weekly',0) if s.get('week')==week_of(t) else 0
         away=step(s,t,a,i)
-        tx.set(doc,{'state':s,'score':s['total'],'code':code})
-        return dict(s=s,code=code,away=away,bot=NEW_BOT)
-    out=apply(client.transaction())
-    if a=='load':
-        out['top']=[{'score':v.get('score'),'code':v.get('code')} for v in players.order_by('score',direction='DESCENDING').limit(10).stream()]
+        parent=values.get('parent')
+        if parent and not values.get('active') and s['l'][0] and s['taps']>=25:
+            inviter=match(parent,tx)
+            if inviter and inviter[0].id!=uid:
+                tx.update(inviter[0].reference,{'state.refs':firestore.Increment(1)})
+                values['active']=True
+                s['gems']+=2
+        values.update(state=s,score=s['total'],code=code)
+        tx.set(doc,values)
+        if s['weekly']!=previous or a in ('region','item','boards'):
+            tx.set(week.collection('scores').document(code),dict(public(values),points=s['weekly']))
+        delta=s['weekly']-(previous if old_region>=0 else 0)
+        if s['region']>=0 and delta>0:
+            tx.set(week.collection('teams').document(str(s['region'])),{'points':firestore.Increment(delta)},merge=True)
+        return dict(s=s,code=code,away=away,bot=NEW_BOT),parent
+    out,parent=apply(client.transaction())
+    if a=='boards':
+        try:
+            if i==1:
+                friends=[public(v.to_dict()) for v in players.where(filter=FieldFilter('parent','==',out['code'])).stream()]
+                if parent:friends.extend(public(v.to_dict()) for v in match(parent))
+                out['friends']=sorted(friends,key=lambda x:-x['score'])[:50]
+            else:
+                out['top']=[public(v.to_dict()) for v in players.order_by('score',direction='DESCENDING').limit(20).stream()]
+                out['weekly']=[v.to_dict() for v in week.collection('scores').order_by('points',direction='DESCENDING').limit(20).stream()]
+                out['teams']={v.id:v.get('points') for v in week.collection('teams').stream()}
+        except Exception:out['boardError']=True
     return out
 
 @app.post('/api')
@@ -194,7 +233,7 @@ def play(payload:dict):
     t=int(time.time())
     uid,ref=auth(payload.get('data'),t)
     a=payload.get('a')
-    if a not in ('load','tap','buy','buy5','buy10','buyMax','up','man','task','daily','badge','rush','boost','friends','invest'):
+    if a not in ('load','tap','buy','buy5','buy10','buyMax','up','man','task','daily','badge','rush','boost','friends','invest','boards','region','guess','combo','item','event','project','collect'):
         raise HTTPException(400)
-    try:return persist(uid,ref,t,a,payload.get('i'))
+    try:return persist(uid,ref or payload.get("ref"),t,a,payload.get('i'))
     except Exception:raise HTTPException(503,'Game storage unavailable') from None
