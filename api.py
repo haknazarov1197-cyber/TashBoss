@@ -9,7 +9,9 @@ from fastapi.responses import FileResponse
 from economy import fresh,step
 
 TOKEN=os.getenv('TELEGRAM_TOKEN','').strip()
-BASE=(os.getenv('BASE_URL') or 'https://tashboss.onrender.com').rstrip('/')
+HOST='tashboss.onrender.com'
+production=os.getenv('RENDER_EXTERNAL_HOSTNAME')==HOST
+BASE='https://'+HOST if production else (os.getenv('BASE_URL') or 'https://'+HOST).rstrip('/')
 BOT='TashBoss_bot'
 APP_ID=os.getenv('__app_id') or 'default-app-id'
 SECRET=hmac.digest(TOKEN.encode(),b'tashboss-05-webhook','sha256').hex()
@@ -27,24 +29,44 @@ def database():
             db=firestore.client()
     return db
 
+hook_status='disabled'
+
 def configure():
-    # Explicit operator opt-in only. No tokens in logs.
+    global hook_status
     def send(method,**args):
-        result=httpx.post(f'https://api.telegram.org/bot{TOKEN}/{method}',json=args,timeout=12).json()
+        global hook_status
+        hook_status=method
+        result=httpx.post(f'https://api.telegram.org/bot{TOKEN}/{method}',json=args,timeout=10).json()
         if not result.get('ok'):raise ValueError(method)
         return result['result']
-    if not TOKEN or BASE!='https://tashboss.onrender.com':raise ValueError('Check host')
-    if send('getMe')['username'].lower()!=BOT.lower():raise ValueError('Check bot')
-    database().collection('artifacts').document(APP_ID).collection('tashboss_v05').limit(1).get()
+    if not TOKEN or BASE!='https://'+HOST:
+        hook_status='check_config'
+        return
+    if send('getMe')['username'].lower()!=BOT.lower():
+        hook_status='wrong_bot'
+        return
+    old=send('getWebhookInfo')['url']
+    if old and urlsplit(old).netloc!=HOST:
+        hook_status='other_host'
+        return
     send('setWebhook',url=BASE+'/telegram/webhook',secret_token=SECRET,allowed_updates=['message'])
-    send('setChatMenuButton',menu_button={'type':'web_app','text':'Play','web_app':{'url':BASE}})
-    print('TashBoss: webhook and Play configured',flush=True)
+    hook_status='configured'
+
+def connect():
+    global hook_status
+    for delay in (0,5,20):
+        if delay:time.sleep(delay)
+        try:
+            configure()
+            break
+        except Exception:
+            hook_status='failed_'+hook_status
+    print('BOYAKA Telegram:',hook_status,flush=True)
 
 @asynccontextmanager
 async def lifespan(app):
-    if os.getenv('TASHBOSS_CONNECT')=='1':
-        try: configure()
-        except Exception: print('TashBoss: setup incomplete. Check host, bot and Firestore settings.',flush=True)
+    if production and os.getenv('TASHBOSS_CONNECT','1')!='0':
+        threading.Thread(target=connect,daemon=True).start()
     yield
 
 app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
@@ -55,7 +77,7 @@ def home():
     return FileResponse(Path(__file__).with_name('index.html'),headers={'Cache-Control':'no-store'})
 
 @app.get('/health')
-def health():return {'version':'0.6','service':'BOYAKA'}
+def health():return {'version':'0.7','service':'BOYAKA','telegram':hook_status}
 
 @app.post('/telegram/webhook')
 async def hook(request:Request):

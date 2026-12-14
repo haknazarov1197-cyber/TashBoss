@@ -6,7 +6,7 @@ import api
 from fastapi.testclient import TestClient
 from economy import fresh,step
 c=TestClient(api.app)
-assert c.get('/health').json()['version']=='0.6'
+assert c.get('/health').json()['version']=='0.7'
 assert 'BOYAKA' in c.get('/').text
 msg={'message':{'chat':{'type':'private','id':7},'text':'/start'}}
 assert c.post('/telegram/webhook',json=msg).status_code==403
@@ -35,3 +35,14 @@ if __name__=='__main__':
         step(s,*op)
         assert all(s[k]==v for k,v in json.loads(row).items()),op
     print(len(ops),'steps OK')
+
+from unittest.mock import Mock
+for old,expected in [('', 'configured'),(api.BASE+'/legacy','configured'),('https://example.org/','other_host')]:
+    replies=[{'username':api.BOT},{'url':old},True]
+    with patch.object(api.httpx,'post',side_effect=[Mock(json=lambda x=x:dict(ok=True,result=x)) for x in replies]) as post:
+        api.configure()
+        assert api.hook_status==expected
+        if expected=='configured':
+            assert post.call_args.kwargs['json']['secret_token']==api.SECRET
+        else:assert post.call_count==2
+print('Bot setup OK (mock Telegram)')
