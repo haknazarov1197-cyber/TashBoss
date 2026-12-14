@@ -24,8 +24,9 @@ function power(s){return (1+s.l.reduce((a,b)=>a+b,0))*(1+s.partners)}
 function ready(s){return [s.taps>=25,s.l[0]>0,rate(s)>=10]}
 function earn(s,n){s.b+=n;s.total+=n;s.weekly+=n}
 const valid=i=>Number.isInteger(i)&&i>=0&&i<prices.length
+const tiers={man:[3,24],up:[5,15,45,135,405]}
 function span(s,i){return (4+2*(i%4))/(s.man[i]?2:1)}
-function income(s,i){return Math.ceil(s.l[i]*profits[i]*(1+s.partners)*(100+s.bonus)/100)*(1+s.man[i])*(1+s.up[i])}
+function income(s,i){return Math.ceil(s.l[i]*profits[i]*(1+s.partners)*(100+s.bonus)/100)*(1<<s.man[i])*(1+s.up[i])}
 function actual(s,i){return income(s,i)*(s.hot===i&&s.until>s.t?10:1)}
 function currentRate(s){return prices.reduce((v,_,i)=>v+actual(s,i),0)}
 function rate(s){return prices.reduce((v,_,i)=>v+income(s,i),0)}
@@ -67,10 +68,13 @@ function act(s,t,a,i){
  let q=quote(s,i,mode)
  if(q.count&&s.b>=q.price){s.b-=q.price;s.l[i]+=q.count;s.raised|=1<<i}
  }
- if(s.l[i]&&['up','man'].includes(a)&&!s[a][i]){
- let price=prices[i]*(a==='man'?3:5)
- if(s.b>=price){s.b-=price;s[a][i]=1;s.raised|=1<<i;if(a==='man')s.phase[i]=Math.floor(s.phase[i]/2)}
  }
+ if((a==='man'||a==='up')&&Number.isInteger(i)&&i>=0&&i<12*tiers[a].length){
+  const k=Math.floor(i/12),j=i%12,p=prices[j]*tiers[a][k]
+  if(s.l[j]&&s[a][j]===k&&s.b>=p){
+   s.b-=p;s[a][j]++;s.raised|=1<<j
+   if(a==='man'&&!k)s.phase[j]=Math.floor(s.phase[j]/2)
+  }
  }
  if(a==='task'&&Number.isInteger(i)&&ready(s)[i]&&!(s.done&(1<<i))){s.done|=1<<i;earn(s,[30,50,250][i])}
  if(a==='daily'&&s.day<today(t)){

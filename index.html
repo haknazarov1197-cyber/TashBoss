@@ -33,9 +33,9 @@ body{background:#0c1021}main{background:linear-gradient(#1e2950,#0c1229 62%);pad
 .special .meter{position:absolute;bottom:0;width:100%;height:3px;background:#101d35}
 .meter div{height:100%;background:#ffcd60}
 .effect{font-size:11px;color:#81e4cc}.first{background:#ffd06a;color:#352515;width:100%;font-size:13px}
-.scene,.mini{background-image:url("ranks.webp");background-repeat:no-repeat;background-color:#293b69}
+.scene,.mini{background-image:url("ranks.webp?v=11");background-repeat:no-repeat;background-color:#293b69}
 .scene{width:100%;aspect-ratio:2.06;background-size:204% 412%;background-position:calc(1% + var(--x)*98%) calc(0.5% + var(--y)*33%);animation:entrance .32s ease-out}
-.mini{width:42px;height:42px;border-radius:50%;border:2px solid #eab857;background-size:680% 690%;background-position:calc(37% + var(--x)*58%) calc(1% + var(--y)*29%);flex-shrink:0}
+.mini{width:42px;height:42px;border-radius:50%;border:2px solid #eab857;background-size:680% 690%;background-position:calc(39.7% + var(--x)*58.6%) calc(.45% + var(--y)*29.25%);flex-shrink:0}
 .passport{position:relative;overflow:hidden;border-radius:21px;background:linear-gradient(110deg,#243762,#192549);border:1px solid #425784}
 .stamp{position:absolute;top:12px;left:12px;font-size:12px;font-weight:800;border-radius:10px;background:#111831dc;color:#ffdc84;padding:5px 10px}
 .passbody{padding:12px 15px;font-size:12px}.passbody strong{font-size:23px;color:#ffda79}.passbody small,.tier small{display:block}.passbody .line{margin-bottom:7px}
@@ -52,6 +52,7 @@ body{background:#0c1021}main{background:linear-gradient(#1e2950,#0c1229 62%);pad
 #who{cursor:pointer}#panel{animation:entrance .22s ease-out}#tabs button{min-width:0;flex:1;font-size:clamp(8px,2.38vw,11px);padding-inline:0}#tabs{gap:1px}
 @keyframes entrance{from{opacity:0;transform:translateY(5px)}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
+.tierpick{display:flex;gap:4px;padding:3px 1px}.tierpick button{flex:1;min-width:0;padding:8px 1px;font-size:clamp(10px,2.8vw,12px);color:#c7d5f0;background:#28385e;border-radius:9px}.tierpick button:first-child{flex:1.35}.tierpick button[aria-pressed=true]{background:#ffd265;color:#242036}.job{font-size:10px;color:#f9cf77;margin:1px 0}.special strong{font-size:clamp(12px,3.5vw,15px)}.special .effect{overflow-wrap:anywhere}.special .figure{align-self:center}.overview .rail{margin:9px 0 6px}
 </style>
 <div id="intro" role="status"><div class="city"></div><div class="brand"><div class="art"></div><h1>BOY<em>AKA</em></h1><small id="tag">От самсахоны до Tashkent City</small><div class="loader"></div></div></div>
 <div hidden id="toast" role="status"></div><main><header><div id="who" style="display:contents"></div><button id="gems" onclick="visit(3)"></button><span id="mode"></span><button id="lang"></button></header>
@@ -86,8 +87,9 @@ function power(s){return (1+s.l.reduce((a,b)=>a+b,0))*(1+s.partners)}
 function ready(s){return [s.taps>=25,s.l[0]>0,rate(s)>=10]}
 function earn(s,n){s.b+=n;s.total+=n;s.weekly+=n}
 const valid=i=>Number.isInteger(i)&&i>=0&&i<prices.length
+const tiers={man:[3,24],up:[5,15,45,135,405]}
 function span(s,i){return (4+2*(i%4))/(s.man[i]?2:1)}
-function income(s,i){return Math.ceil(s.l[i]*profits[i]*(1+s.partners)*(100+s.bonus)/100)*(1+s.man[i])*(1+s.up[i])}
+function income(s,i){return Math.ceil(s.l[i]*profits[i]*(1+s.partners)*(100+s.bonus)/100)*(1<<s.man[i])*(1+s.up[i])}
 function actual(s,i){return income(s,i)*(s.hot===i&&s.until>s.t?10:1)}
 function currentRate(s){return prices.reduce((v,_,i)=>v+actual(s,i),0)}
 function rate(s){return prices.reduce((v,_,i)=>v+income(s,i),0)}
@@ -129,10 +131,13 @@ function act(s,t,a,i){
  let q=quote(s,i,mode)
  if(q.count&&s.b>=q.price){s.b-=q.price;s.l[i]+=q.count;s.raised|=1<<i}
  }
- if(s.l[i]&&['up','man'].includes(a)&&!s[a][i]){
- let price=prices[i]*(a==='man'?3:5)
- if(s.b>=price){s.b-=price;s[a][i]=1;s.raised|=1<<i;if(a==='man')s.phase[i]=Math.floor(s.phase[i]/2)}
  }
+ if((a==='man'||a==='up')&&Number.isInteger(i)&&i>=0&&i<12*tiers[a].length){
+  const k=Math.floor(i/12),j=i%12,p=prices[j]*tiers[a][k]
+  if(s.l[j]&&s[a][j]===k&&s.b>=p){
+   s.b-=p;s[a][j]++;s.raised|=1<<j
+   if(a==='man'&&!k)s.phase[j]=Math.floor(s.phase[j]/2)
+  }
  }
  if(a==='task'&&Number.isInteger(i)&&ready(s)[i]&&!(s.done&(1<<i))){s.done|=1<<i;earn(s,[30,50,250][i])}
  if(a==='daily'&&s.day<today(t)){
@@ -313,30 +318,61 @@ function confirmReset(){
 }
 let mode=1,sub=0
 function short(v){return v<1e6?F(v):new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(v)}
+
+const moreNames=()=>L('Рустам Лола Алишер Шахноза Фаррух Мадина Отабек Севара Акмал Лайло Бобур Нафиса','Rustam Lola Alisher Shahnoza Farrux Madina Otabek Sevara Akmal Laylo Bobur Nafisa').split(' ')
+const moreGear=()=>L([
+'Тестомес|Сушка воздухом|Летний айван|Рисомойка|Сервисная зона|Переговорные|Холодильные витрины|Спа-центр|Новый склад|Кинотеатр|Зал ожидания|Смотровая площадка',
+'Витрина с подогревом|Очистка воды|Печь для лепёшек|Печь для казана|Студия детейлинга|Коворкинг|Собственная пекарня|Конференц-зал|Парк грузовиков|Детский парк|Грузовой терминал|Бутик-отель',
+'Служба доставки|Робот-мойка|Чайный сад|Банкетный зал|Трасса для тест-драйва|Подземный паркинг|Доставка за час|Бассейн на крыше|Умные маршруты|Галерея бутиков|Новые маршруты|Торговая галерея',
+'Сеть самсахон|Сеть автомоек|Зал торжеств|Сеть плов-центров|Дилерская сеть|Новая башня|Сеть гипермаркетов|Курортный комплекс|Международный хаб|Крытый аквапарк|Новый авиапарк|Башня BOYAKA'
+],[
+'Xamir qorish uskunasi|Havo bilan quritish|Yozgi ayvon|Guruch yuvish uskunasi|Servis hududi|Muzokara xonalari|Sovutkichli vitrinalar|Spa markazi|Yangi ombor|Kinoteatr|Kutish zali|Kuzatuv maydoni',
+'Isitiladigan vitrina|Suv tozalash tizimi|Non tandiri|Qozon o‘chog‘i|Deteyling studiyasi|Kovorking|Novvoyxona|Anjumanlar zali|Yuk mashinalari|Bolalar bog‘i|Yuk terminali|Butik mehmonxona',
+'Yetkazib berish|Robot yuvish tizimi|Choy bog‘i|Ziyofat zali|Sinov yo‘lagi|Yerosti avtoturargohi|Bir soatda yetkazish|Tomdagi basseyn|Aqlli yo‘nalishlar|Butiklar galereyasi|Yangi yo‘nalishlar|Savdo galereyasi',
+'Somsoxonalar tarmog‘i|Avtoyuvish tarmog‘i|Tantanalar zali|Osh markazlari tarmog‘i|Dilerlar tarmog‘i|Yangi minora|Gipermarketlar tarmog‘i|Dam olish majmuasi|Xalqaro markaz|Yopiq akvapark|Yangi aviapark|BOYAKA minorasi'
+]).map(line=>line.split('|'))
+let pickTier=-1
+function tierPicker(){
+ const m=sub===1
+ return `<div class="tierpick">${[L('Далее','Keyingi'),...(m?L(['Управляющие','Директора'],['Boshqaruvchilar','Direktorlar']):['I','II','III','IV','V'])].map((n,k)=>`<button aria-pressed="${pickTier===k-1}" onclick="pickTier=${k-1};render();scrollTo(0,0)">${n}</button>`).join('')}</div>`
+}
+function specialtyRows(m,arr,titles){
+ const list=m?[titles,moreNames()]:[titles,...moreGear()]
+ const count=list.length,total=arr.reduce((a,b)=>a+b,0)
+ return `<section class="overview ${m?'':'tools'}"><div class="line"><b>${m?L('Команда','Jamoa'):L('Оснащение','Jihozlar')}</b><b>${total}/${count*12}</b></div>
+ <div class="rail"><i style="width:${100*total/(count*12)}%"></i></div>
+ <small>${m?L('Управляющий вдвое ускоряет выплаты. Директор удваивает их сумму.','Boshqaruvchi to‘lov vaqtini yarmiga qisqartiradi. Direktor to‘lovni ikki baravar oshiradi.'):L('Пять ступеней для каждого бизнеса. Каждая добавляет ещё одну базовую выплату.','Har biznes uchun besh bosqich. Har biri yana bitta asosiy to‘lov qo‘shadi.')}</small></section>
+ ${!s.l[0]?'<button class="first" onclick="sub=0;render();scrollTo(0,0)">'+L('Сначала открой самсахону','Avval somsoxonani oching')+' · 35 BYK →</button>':''}`+prices.map((_,i)=>{
+ const k=pickTier<0?Math.min(arr[i],count-1):pickTier,idx=k*12+i
+ const unit=L(' с',' s'),period=4+i%4*2,base=Math.ceil(Math.max(1,s.l[i])*profits[i]*(1+s.partners)*(100+s.bonus)/100)*period
+ const v=m?base*(1+s.up[i]):base*(s.man[i]===2?2:1)
+ const effect=m&&!k?L('Цикл','Sikl')+' · '+period+unit+' → '+period/2+unit:short(v*(m?1:k+1))+' → '+short(v*(m?2:k+2))+' BYK'
+ const done=arr[i]>k,ready=arr[i]===k&&s.l[i],kind=m?(k?L('Директор','Direktor'):L('Управляющий','Boshqaruvchi')):L('Ступень ','Bosqich ')+(k+1)
+ return `<article class="special ${done?'hired':ready?'available':''}"><div class="figure">${m?face(idx):art(i)}</div>
+ <div><small>${names()[i]} · ${arr[i]}/${count}</small><strong>${list[k][i]}</strong>
+ <div class="job">${kind}</div>
+ <div class="effect">${arr[i]<k?(m?L('Сначала найми управляющего','Avval boshqaruvchini yollang'):L('Сначала ступень ','Avval bosqich ')+k):effect}</div></div>
+ <button data-buy="${idx}" onclick="purchase(${idx})"></button>
+ <div class="meter" ${ready?'':'hidden'}><div id="bar${idx}"></div></div></article>`
+ }).join('')
+}
+
+
 function extras(){
  const m=sub===1,arr=m?s.man:s.up
  const titles=m?L('Азиз Малика Тимур Дилноза Сардор Камила Бекзод Зарина Умид Сабина Жасур Нигина','Aziz Malika Temur Dilnoza Sardor Kamila Bekzod Zarina Umid Sabina Jasur Nigina').split(' '):L('Второй тандыр|Пенная арка|Чайная станция|Большой казан|Шоурум|Умные офисы|Кассы самообслуживания|Люкс с террасой|Сортировочная линия|Фуд-корт|Бизнес-класс|Панорамный ресторан','Ikkinchi tandir|Ko‘pik arkasi|Choy stansiyasi|Katta qozon|Shourum|Aqlli ofislar|Avtokassalar|Terasali lyuks|Saralash liniyasi|Fudkort|Biznes klass|Panoramali restoran').split('|')
- return `<section class="overview ${m?'':'tools'}"><b>${m?L('Команда','Jamoa'):L('Оснащение','Jihozlar')} · ${arr.filter(Boolean).length}/12</b>
- <small>${m?L('Менеджер сокращает время между выплатами вдвое.','Menejer to‘lovlar orasidagi vaqtni ikki baravar qisqartiradi.'):L('Каждое улучшение удваивает выплату своего бизнеса.','Har bir yangilanish o‘z biznesi to‘lovini ikki baravar oshiradi.')}</small></section>
- ${!s.l[0]?'<button class="first" onclick="sub=0;render();scrollTo(0,0)">'+L('Сначала открой самсахону','Avval somsoxonani oching')+' · 35 BYK →</button>':''}`+prices.map((_,i)=>{
- const unit=L(' с',' s'),period=4+i%4*2,v=Math.ceil(Math.max(1,s.l[i])*profits[i]*(1+s.partners)*(100+s.bonus)/100)*period
- const effect=m?period+unit+' → '+period/2+unit:short(v)+' → '+short(v*2)+' BYK'
- return `<article class="special ${arr[i]?'hired':s.l[i]?'available':''}"><div class="figure">${m?face(i):art(i)}</div>
- <div><small>${names()[i]}</small><strong>${titles[i]}</strong>
- <div class="effect">${m?L('Цикл','Sikl'):L('Выплата','To‘lov')} · ${effect}</div></div>
- <button data-buy="${i}" onclick="purchase(${i})"></button>
- <div class="meter" ${arr[i]||!s.l[i]?'hidden':''}><div id="bar${i}"></div></div></article>`
- }).join('')
+ return specialtyRows(m,arr,titles)
 }
 function face(i){
- const color=['#249588','#9361bd','#4370bd','#c35e72','#b6753d','#386797'][i%6],hair=['#2e2030','#522b25','#182039'][i%3]
+ const suit=i>=12?['#6a2853','#165365','#67472e','#3e3969'][i%4]:'#182545'
+ const color=i>=12?['#cd803b','#3b69b0','#af5271','#168373','#7060aa','#378692'][i%6]:['#249588','#9361bd','#4370bd','#c35e72','#b6753d','#386797'][i%6],hair=['#2e2030','#522b25','#182039'][i%3]
  return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="${color}"/><circle cx="32" cy="32" r="30" fill="#fff" opacity=".13"/>
  ${i%2?'<rect x="12" y="6" width="40" height="49" rx="20" fill="'+hair+'"/>':''}
- <path d="M7 52Q32 30 57 52Q33 76 7 52" fill="#182545"/><path fill="white" d="M21 45L32 61 43 45Z"/>
+ <path d="M7 52Q32 30 57 52Q33 76 7 52" fill="${suit}"/><path fill="white" d="M21 45L32 61 43 45Z"/>
  <rect x="26" y="35" width="12" height="15" rx="5" fill="#db8555"/><rect x="16" y="11" width="32" height="34" rx="15" fill="#ffbd82"/>
  <path fill="${hair}" d="${i%2?'M14 29Q10 5 32 5T50 30L36 14Q30 23 14 29':'M15 29Q6 2 42 5L39 8Q54 7 48 28L43 17Q21 22 20 16Z'}"/>
  <path d="M23 27v2m17-2v2" stroke="#281b25" stroke-width="3" stroke-linecap="round"/><path d="M27 35Q32 40 37 35" stroke="#ac4933" fill="none" stroke-width="2"/>
- ${i%3===2?'<path d="M17 24h12v8H19ZM46 24H35v8h10ZM29 27h6" fill="none" stroke="#182440" stroke-width="2"/>':''}</svg>`
+ ${(i>=12?i%3===0:i%3===2)?'<path d="M17 24h12v8H19ZM46 24H35v8h10ZM29 27h6" fill="none" stroke="#182440" stroke-width="2"/>':''}</svg>`
 }
 
 function shop(i){
@@ -347,21 +383,22 @@ function shop(i){
 function purchase(i){go(page===1&&sub?sub===1?'man':'up':({1:'buy',5:'buy5',10:'buy10',20:'buyMax'})[mode],i)}
 function refreshRows(){
  document.querySelectorAll('[data-buy]').forEach(el=>{
- let i=+el.dataset.buy,owned=s.l[i]>0,k=page===1?sub:0,done=k?s[k===1?'man':'up'][i]:s.l[i]>=20
- let q=quote(s,i,mode),p=k?prices[i]*(k===1?3:5):q.price,locked=k?!owned:!available(s,i)
+ let idx=+el.dataset.buy,i=idx%12,tier=Math.floor(idx/12),owned=s.l[i]>0,k=page===1?sub:0
+ let key=k===1?'man':'up',done=k?s[key][i]>tier:s.l[i]>=20
+ let q=quote(s,i,mode),p=k?prices[i]*tiers[key][tier]:q.price,locked=k?!owned||s[key][i]<tier:!available(s,i)
  el.disabled=!online||locked||done||s.b<p
  let title=locked?L('Закрыто','Yopiq'):done?'✓':k===1?L('Нанять','Yollash'):k===2?L('Купить','Olish'):!owned&&q.count===1?L('Открыть','Ochish'):'+'+q.count+L(' ур.',' daraja')
  if(k&&done)title=k===1?L('✓ В штате','✓ Ishda'):L('✓ Готово','✓ Tayyor')
  el.innerHTML=title+(done?'':'<b>'+short(p)+'</b>')
  el.title=F(p)+' BYK'
- $('bar'+i).style.width=(done&&k?100:!k&&owned?100*s.phase[i]/span(s,i):locked?0:Math.min(100,s.b*100/p))+'%'
+ $('bar'+idx).style.width=(done&&k?100:!k&&owned?100*s.phase[i]/span(s,i):locked?0:Math.min(100,s.b*100/p))+'%'
  })
 }
 function catalog(){
  const tabs=L(['Бизнесы','Менеджеры','Улучшения'],['Biznes','Menejerlar','Yangilash'])
  return `<div class="control"><div class="line"><div><b id="cash"></b><small id="tapPower"></small></div><button id="quick" onclick="tap()">+ ${power(s)} BYK</button></div>
- <div class="switch">${tabs.map((n,i)=>`<button class="${sub===i?'sel':''}" onclick="sub=${i};render();scrollTo(0,0)">${n}</button>`).join('')}</div>
- ${sub===0?`<div class="line amounts"><small>${L('Открыто','Ochiq')} ${s.l.filter(Boolean).length}/12</small>${[1,5,10,20].map(v=>`<button class="${v===mode?'sel':''}" onclick="mode=${v};render()">${v===20?'MAX':'×'+v}</button>`).join('')}</div>`:''}</div>
+ <div class="switch">${tabs.map((n,i)=>`<button class="${sub===i?'sel':''}" onclick="pickTier=-1;sub=${i};render();scrollTo(0,0)">${n}</button>`).join('')}</div>
+ ${sub===0?`<div class="line amounts"><small>${L('Открыто','Ochiq')} ${s.l.filter(Boolean).length}/12</small>${[1,5,10,20].map(v=>`<button class="${v===mode?'sel':''}" onclick="mode=${v};render()">${v===20?'MAX':'×'+v}</button>`).join('')}</div>`:tierPicker()}</div>
  <div id="order"></div>`+(sub?extras():`<small class="expl">${L('Нажимай + BYK. Покупай бизнесы по порядку.','+ BYK ni bosing. Bizneslarni tartib bilan oching.')}</small>`+names().map((_,i)=>shop(i)).join(''))
 }
 function notify(i){

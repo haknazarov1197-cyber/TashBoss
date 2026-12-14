@@ -1,9 +1,10 @@
-"""Server-side rules for BOYAKA 1.0."""
+"""Server-side rules for BOYAKA 1.1."""
 from math import ceil
 
 PRICES = [35,160,650,2700,12500,65000,280000,1250000,6200000,32000000,160000000,900000000]
 PROFIT = [1,4,14,52,220,1100,4500,21000,100000,510000,2600000,15000000]
 MODES = {'buy':1,'buy5':5,'buy10':10,'buyMax':20}
+TIERS={'man':(3,24),'up':(5,15,45,135,405)}
 VECTORS = ('l','man','up','bank','phase')
 
 def fresh(t):
@@ -31,7 +32,7 @@ def trio(day):
 
 def income(s,i):
     base=s['l'][i]*PROFIT[i]*(1+s['partners'])
-    return ((base*(100+s.get('bonus',0))+99)//100)*(1+s['man'][i])*(1+s['up'][i])
+    return ((base*(100+s.get('bonus',0))+99)//100)*(1<<s['man'][i])*(1+s['up'][i])
 
 def event_index(s,t):
     count=sum(map(bool,s['l']))
@@ -54,7 +55,7 @@ def step(s,t,a,i=None):
     levels=s['l']
     for j,v in enumerate(levels):
         if not v:continue
-        period=(4+2*(j%4))//(1+s['man'][j])
+        period=(4+2*(j%4))//(2 if s['man'][j] else 1)
         cycles,left=divmod(s['phase'][j]+d,period)
         s['phase'][j]=left
         boosted=extra if s['hot']==j else 0
@@ -90,6 +91,15 @@ def step(s,t,a,i=None):
             s['e']-=1
             s['taps']+=1
             earn(s,(1+sum(levels))*(1+s['partners']))
+    # Slot 0..11 is the original purchase. Including the tier prevents double taps buying the next slot.
+    if a in TIERS and type(i) is int and 0<=i<12*len(TIERS[a]):
+        tier,j=divmod(i,12)
+        cost=PRICES[j]*TIERS[a][tier]
+        if levels[j] and s[a][j]==tier and s['b']>=cost:
+            s['b']-=cost
+            s[a][j]+=1
+            s['raised']|=1<<j
+            if a=='man' and tier==0:s['phase'][j]//=2
     if type(i) is int and 0<=i<12:
         if a in MODES and (levels[i] or all(levels[:i])):
             price=count=0
@@ -102,13 +112,6 @@ def step(s,t,a,i=None):
                 s['b']-=price
                 levels[i]+=count
                 if count:s['raised']|=1<<i
-        if a in ('up','man') and levels[i] and not s[a][i]:
-            price=PRICES[i]*(3 if a=='man' else 5)
-            if price<=s['b']:
-                s['b']-=price
-                s[a][i]=1
-                s['raised']|=1<<i
-                if a=='man':s['phase'][i]//=2
         if a=='task' and i<3 and (s['taps']>=25,levels[0]>0,rate>=10)[i] and not s['done']&(1<<i):
             s['done']|=1<<i
             earn(s,[30,50,250][i])

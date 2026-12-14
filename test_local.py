@@ -6,7 +6,7 @@ import api
 from fastapi.testclient import TestClient
 from economy import fresh,step
 c=TestClient(api.app)
-assert c.get('/health').json()['version']=='1.0'
+assert c.get('/health').json()['version']=='1.1'
 assert 'BOYAKA' in c.get('/').text
 msg={'message':{'chat':{'type':'private','id':7},'text':'/start'}}
 assert c.post('/telegram/webhook',json=msg).status_code==404
@@ -106,3 +106,28 @@ assert not x['won'] and not x['solved']
 msg['message']['text']='/start '+('d'*20)
 assert request_start(api.NEW_SECRET).json()['reply_markup']['inline_keyboard'][0][0]['web_app']['url'].endswith('?ref='+'d'*20)
 print('Migration, timer, combo, region, rewards and invitation OK')
+
+from economy import income,TIERS,PRICES
+full=fresh(0)
+full.update(l=[1]*12,b=10**13)
+costs=0
+actions=[]
+for kind in ('man','up'):
+    for tier,mult in enumerate(TIERS[kind]):
+        for j in range(12):
+            slot=j+12*tier
+            for n in range(2):
+                actions.append([0,kind,slot])
+                step(full,0,kind,slot)
+            costs+=PRICES[j]*mult
+            assert full[kind][j]==tier+1 and full['b']==10**13-costs
+assert sum(full['man'])==24 and sum(full['up'])==60 and income(full,0)==24
+js="""let {act,fresh}=require('./game.js'),s=fresh(0);s.l.fill(1);s.b=1e13;for(let op of %s)act(s,...op);console.log(JSON.stringify(s))"""%json.dumps(actions)
+assert all(full[k]==v for k,v in json.loads(subprocess.check_output(['node','-e',js],text=True)).items())
+legacy=fresh(0)
+legacy.update(b=10**6,l=[1]*12,man=[1]*12,up=[1]*12)
+step(legacy,2,'up',48)
+assert legacy['b']>=10**6 and legacy['up'][0]==1 and income(legacy,0)==4
+step(legacy,2,'man',12)
+assert income(legacy,0)==8
+print('24 managers, 60 upgrades, duplicate and out-of-order purchases, migration OK')
