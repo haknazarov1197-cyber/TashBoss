@@ -1,5 +1,5 @@
 import os,json,time,hmac,secrets,re,threading,logging
-from urllib.parse import parse_qsl,urlsplit
+from urllib.parse import parse_qsl
 from pathlib import Path
 from contextlib import asynccontextmanager
 import httpx,firebase_admin
@@ -30,9 +30,11 @@ def database():
     return db
 
 hook_status='disabled'
+verified_name=None
+MIGRATE=True
 
 def configure():
-    global hook_status
+    global hook_status,verified_name
     def send(method,**args):
         global hook_status
         hook_status=method
@@ -45,11 +47,26 @@ def configure():
     if send('getMe')['username'].lower()!=BOT.lower():
         hook_status='wrong_bot'
         return
-    old=send('getWebhookInfo')['url']
-    if old and urlsplit(old).netloc!=HOST:
-        hook_status='other_host'
-        return
-    send('setWebhook',url=BASE+'/telegram/webhook',secret_token=SECRET,allowed_updates=['message'])
+    target=BASE+'/telegram/webhook'
+    if send('getWebhookInfo')['url']!=target:
+        if not MIGRATE:
+            hook_status='different_webhook'
+            return
+        send('setWebhook',url=target,secret_token=SECRET,allowed_updates=['message'])
+        if send('getWebhookInfo')['url']!=target:
+            raise ValueError('Webhook mismatch')
+    hook_status='configured'
+    for lang in ('','ru','uz','en'):
+        opts={'language_code':lang} if lang else {}
+        name=send('getMyName',**opts)['name']
+        if name!='BOYAKA' and (not lang or name):
+            if not MIGRATE:
+                hook_status='configured_name_mismatch'
+                return
+            send('setMyName',name='BOYAKA',**opts)
+            if send('getMyName',**opts)['name']!='BOYAKA':
+                raise ValueError('Name mismatch')
+    verified_name='BOYAKA'
     hook_status='configured'
 
 def connect():
@@ -77,7 +94,7 @@ def home():
     return FileResponse(Path(__file__).with_name('index.html'),headers={'Cache-Control':'no-store'})
 
 @app.get('/health')
-def health():return {'version':'0.7','service':'BOYAKA','telegram':hook_status}
+def health():return {'version':'0.7.1','service':'BOYAKA','telegram':hook_status,'bot_name':verified_name}
 
 @app.post('/telegram/webhook')
 async def hook(request:Request):
