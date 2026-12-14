@@ -1,12 +1,12 @@
 import os,time,hmac,json,subprocess
 from urllib.parse import urlencode
 from unittest.mock import patch
-os.environ.update(TELEGRAM_TOKEN='dummy',TASHBOSS_CONNECT='0',BASE_URL='https://tashboss.onrender.com')
+os.environ.update(TELEGRAM_TOKEN='dummy',BOYAKA_TOKEN='newdummy',TASHBOSS_CONNECT='0',BASE_URL='https://tashboss.onrender.com')
 import api
 from fastapi.testclient import TestClient
 from economy import fresh,step
 c=TestClient(api.app)
-assert c.get('/health').json()['version']=='0.7.2'
+assert c.get('/health').json()['version']=='0.8'
 assert 'BOYAKA' in c.get('/').text
 msg={'message':{'chat':{'type':'private','id':7},'text':'/start'}}
 assert c.post('/telegram/webhook',json=msg).status_code==403
@@ -52,3 +52,24 @@ for old,user,name,expected in [
         assert api.verified_name==('BOYAKA' if expected=='configured' else None)
         assert all('/set' not in c.args[0] for c in post.call_args_list)
 print('Telegram read-only checks OK')
+
+def simulate(replies):
+    with patch.object(api.httpx,'post',side_effect=[Mock(json=lambda x=x:dict(ok=True,result=x)) for x in replies]) as post:
+        api.connect_new()
+        return post.call_args_list
+
+assert len(simulate([{'username':'wrong'}]))==1 and not api.new_verified
+path='/telegram/boyakagame'
+menu={'type':'web_app','text':'Play','web_app':{'url':api.BASE}}
+calls=simulate([{'username':api.NEW_BOT},{'url':''},True,{'url':api.BASE+path},{'type':'default'},True,menu])
+assert api.new_status=='configured' and calls[2].kwargs['json']['secret_token']==api.NEW_SECRET
+msg['message']['text']='/start@BoyakaGameBot code'
+def request_start(secret):
+    return c.post(path,json=msg,headers={'X-Telegram-Bot-Api-Secret-Token':secret})
+assert request_start(api.SECRET).status_code==403
+assert request_start(api.NEW_SECRET).json()['method']=='sendMessage'
+p={'auth_date':str(int(time.time())),'user':'{"id":7}'}
+key=hmac.digest(b'WebAppData',b'newdummy','sha256')
+p['hash']=hmac.digest(key,('\n'.join(k+'='+v for k,v in sorted(p.items()))).encode(),'sha256').hex()
+assert api.auth(urlencode(p),int(time.time()))[0]=='7'
+print('Both bots OK (mock Telegram)')
