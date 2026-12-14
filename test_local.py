@@ -6,23 +6,10 @@ import api
 from fastapi.testclient import TestClient
 from economy import fresh,step
 c=TestClient(api.app)
-assert c.get('/health').json()['version']=='0.8'
+assert c.get('/health').json()['version']=='0.9'
 assert 'BOYAKA' in c.get('/').text
 msg={'message':{'chat':{'type':'private','id':7},'text':'/start'}}
-assert c.post('/telegram/webhook',json=msg).status_code==403
-ans=c.post('/telegram/webhook',json=msg,headers={'X-Telegram-Bot-Api-Secret-Token':api.SECRET}).json()
-assert ans['reply_markup']['inline_keyboard'][0][0]['web_app']['url']==api.BASE
-assert 'BOYAKA' in ans['text']
-assert 'BOYAKA' in ans['reply_markup']['inline_keyboard'][0][0]['text']
-p={'auth_date':str(int(time.time())),'user':'{"id":7}'}
-key=hmac.digest(b'WebAppData',b'dummy','sha256')
-p['hash']=hmac.digest(key,('\n'.join(k+'='+v for k,v in sorted(p.items()))).encode(),'sha256').hex()
-with patch.object(api,'persist',return_value={'ok':1}) as fn:
-    assert c.post('/api',json=dict(data=urlencode(p),a='load')).status_code==200
-    assert fn.call_args.args[0]=='7'
-    p['user']='{"id":9}'
-    assert c.post('/api',json=dict(data=urlencode(p),a='load')).status_code==403
-print('HTTP + Telegram OK (mock storage)')
+assert c.post('/telegram/webhook',json=msg).status_code==404
 if __name__=='__main__':
     ops=[[1,'daily',None],[1,'buy',0],[2,'tap',None],[5,'load',None],[7,'task',1]]
     ops+=[[t,'tap',None] for t in range(8,60)]
@@ -39,20 +26,15 @@ if __name__=='__main__':
 
 from unittest.mock import Mock
 target=api.BASE+'/telegram/webhook'
-for old,user,name,expected in [
-    (target,api.BOT,'BOYAKA','configured'),
-    (target,api.BOT,'TashBoss','configured_name_mismatch'),
-    ('https://example.org',api.BOT,'BOYAKA','different_webhook'),
-    ('','wrong','BOYAKA','wrong_bot')
-]:
-    replies=[{'username':user},{'url':old},{'name':name},{'name':''},{'name':''},{'name':''}]
+old_menu={'type':'web_app','web_app':{'url':api.BASE+'/'}}
+for user,url,status,count in [(api.BOT,target,'disconnected',7),('wrong',target,'wrong_bot',1),(api.BOT,'https://example.org','other_service',2)]:
+    replies=[{'username':user},{'url':url},old_menu,True,{'type':'commands'},True,{'url':''}]
     with patch.object(api.httpx,'post',side_effect=[Mock(json=lambda x=x:dict(ok=True,result=x)) for x in replies]) as post:
         api.configure()
-        assert api.hook_status==expected
-        assert api.verified_name==('BOYAKA' if expected=='configured' else None)
-        assert all('/set' not in c.args[0] for c in post.call_args_list)
-print('Telegram read-only checks OK')
-
+        assert api.hook_status==status and post.call_count==count
+        if count==7:
+            assert post.call_args_list[5].args[0].endswith('/deleteWebhook')
+            assert not post.call_args_list[5].kwargs['json']['drop_pending_updates']
 def simulate(replies):
     with patch.object(api.httpx,'post',side_effect=[Mock(json=lambda x=x:dict(ok=True,result=x)) for x in replies]) as post:
         api.connect_new()
@@ -66,10 +48,17 @@ assert api.new_status=='configured' and calls[2].kwargs['json']['secret_token']=
 msg['message']['text']='/start@BoyakaGameBot code'
 def request_start(secret):
     return c.post(path,json=msg,headers={'X-Telegram-Bot-Api-Secret-Token':secret})
-assert request_start(api.SECRET).status_code==403
+assert request_start('wrong').status_code==403
 assert request_start(api.NEW_SECRET).json()['method']=='sendMessage'
 p={'auth_date':str(int(time.time())),'user':'{"id":7}'}
 key=hmac.digest(b'WebAppData',b'newdummy','sha256')
 p['hash']=hmac.digest(key,('\n'.join(k+'='+v for k,v in sorted(p.items()))).encode(),'sha256').hex()
 assert api.auth(urlencode(p),int(time.time()))[0]=='7'
-print('Both bots OK (mock Telegram)')
+with patch.object(api,'persist',return_value={'ok':1}) as fn:
+    assert c.post('/api',json=dict(data=urlencode(p),a='load')).status_code==200
+    oldkey=hmac.digest(b'WebAppData',b'dummy','sha256')
+    p.pop('hash')
+    p['hash']=hmac.digest(oldkey,('\n'.join(k+'='+v for k,v in sorted(p.items()))).encode(),'sha256').hex()
+    assert c.post('/api',json=dict(data=urlencode(p),a='load')).status_code==403
+    assert fn.call_count==1
+print('Old bot rejected, new bot accepted (mock Telegram)')

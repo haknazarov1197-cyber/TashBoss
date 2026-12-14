@@ -1,5 +1,5 @@
 import os,json,time,hmac,secrets,re,threading,logging
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl,urlsplit
 from pathlib import Path
 from contextlib import asynccontextmanager
 import httpx,firebase_admin
@@ -19,7 +19,6 @@ NEW_SECRET=hmac.digest(NEW_TOKEN.encode(),b'boyaka-webhook', 'sha256').hex()
 new_status='waiting_for_token' if not NEW_TOKEN else 'pending'
 new_verified=False
 APP_ID=os.getenv('__app_id') or 'default-app-id'
-SECRET=hmac.digest(TOKEN.encode(),b'tashboss-05-webhook','sha256').hex()
 logging.getLogger('httpx').setLevel(logging.WARNING)
 lock=threading.Lock()
 db=None
@@ -34,36 +33,41 @@ def database():
             db=firestore.client()
     return db
 
-hook_status='disabled'
-verified_name=None
+hook_status='pending' if TOKEN else 'disabled'
+legacy_main=None
+
+def game_menu(menu):
+    url=urlsplit(menu.get('web_app',{}).get('url',''))
+    return menu.get('type')=='web_app' and url.hostname==HOST and url.scheme=='https' and url.path.rstrip('/') in ('','/webapp')
 
 def configure():
-    global hook_status,verified_name
-    verified_name=None
+    global hook_status,legacy_main
     def send(method,**args):
         global hook_status
         hook_status=method
         result=httpx.post(f'https://api.telegram.org/bot{TOKEN}/{method}',json=args,timeout=10).json()
         if not result.get('ok'):raise ValueError(method)
         return result['result']
-    if not TOKEN or BASE!='https://'+HOST:
-        hook_status='check_config'
+    if not TOKEN or BASE!='https://'+HOST or TOKEN==NEW_TOKEN:
+        hook_status='disabled'
         return
-    if send('getMe')['username'].lower()!=BOT.lower():
+    account=send('getMe')
+    if account['username'].lower()!=BOT.lower():
         hook_status='wrong_bot'
         return
+    legacy_main=bool(account.get('has_main_web_app'))
     target=BASE+'/telegram/webhook'
-    if send('getWebhookInfo')['url']!=target:
-        hook_status='different_webhook'
+    current=send('getWebhookInfo')['url']
+    if current and current!=target:
+        hook_status='other_service'
         return
-    for lang in ('','ru','uz','en'):
-        opts={'language_code':lang} if lang else {}
-        name=send('getMyName',**opts)['name']
-        if name!='BOYAKA' and (not lang or name):
-            hook_status='configured_name_mismatch'
-            return
-    verified_name='BOYAKA'
-    hook_status='configured'
+    if game_menu(send('getChatMenuButton')):
+        send('setChatMenuButton',menu_button={'type':'commands'})
+        if game_menu(send('getChatMenuButton')):raise ValueError('menu')
+    if current==target:
+        send('deleteWebhook',drop_pending_updates=False)
+        if send('getWebhookInfo')['url']==target:raise ValueError('webhook')
+    hook_status='disconnected'
 
 def connect():
     global hook_status
@@ -100,9 +104,9 @@ def connect_new():
             call('setWebhook',url=url,secret_token=NEW_SECRET,allowed_updates=['message'])
             if call('getWebhookInfo')['url']!=url:raise ValueError('webhook')
             menu={'type':'web_app','text':'Play','web_app':{'url':BASE}}
-            if call('getChatMenuButton')!=menu:
+            if not game_menu(call('getChatMenuButton')):
                 call('setChatMenuButton',menu_button=menu)
-                if call('getChatMenuButton')!=menu:raise ValueError('menu')
+                if not game_menu(call('getChatMenuButton')):raise ValueError('menu')
             new_status='configured'
             return
         except Exception:
@@ -123,19 +127,16 @@ def home():
     return FileResponse(Path(__file__).with_name('index.html'),headers={'Cache-Control':'no-store'})
 
 @app.get('/health')
-def health():return {'version':'0.8','service':'BOYAKA','telegram':hook_status,'bot_name':verified_name,'BoyakaGameBot':new_status}
+def health():return {'version':'0.9','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
 
 @app.post('/telegram/boyakagame')
-@app.post('/telegram/webhook')
 async def hook(request:Request):
-    new=request.url.path=='/telegram/boyakagame'
-    enabled,secret,username=(NEW_TOKEN and new_verified,NEW_SECRET,NEW_BOT) if new else (TOKEN,SECRET,BOT)
-    if not enabled or not secrets.compare_digest(request.headers.get('x-telegram-bot-api-secret-token','').encode(),secret.encode()):
+    if not NEW_TOKEN or not new_verified or not secrets.compare_digest(request.headers.get('x-telegram-bot-api-secret-token','').encode(),NEW_SECRET.encode()):
         raise HTTPException(403)
     msg=(await request.json()).get('message') or {}
     chat=msg.get('chat') or {}
     cmd=(msg.get('text') or '').lower().split()
-    if chat.get('type')!='private' or not cmd or cmd[0] not in ('/start','/start@'+username.lower()):return {}
+    if chat.get('type')!='private' or not cmd or cmd[0] not in ('/start','/start@'+NEW_BOT.lower()):return {}
     return dict(method='sendMessage',chat_id=chat['id'],text='Добро пожаловать в BOYAKA! Зарабатывай игровые BYK, открой самсахону и построй свою бизнес-империю.',
                 reply_markup={'inline_keyboard':[[{'text':'Играть в BOYAKA','web_app':{'url':BASE}}]]})
 
@@ -147,11 +148,11 @@ def auth(raw,t):
         if len(p)!=len(pairs):raise ValueError()
         sig=p.pop('hash')
         check='\n'.join(f'{k}={v}' for k,v in sorted(p.items()))
-        for token in (TOKEN,NEW_TOKEN if new_verified else ''):
-            if not token:continue
-            key=hmac.digest(b'WebAppData',token.encode(),'sha256')
-            if hmac.compare_digest(hmac.digest(key,check.encode(),'sha256').hex(),sig):break
-        else:raise HTTPException(403)
+        if not NEW_TOKEN:raise HTTPException(403)
+        if not new_verified:raise HTTPException(503)
+        key=hmac.digest(b'WebAppData',NEW_TOKEN.encode(),'sha256')
+        if not hmac.compare_digest(hmac.digest(key,check.encode(),'sha256').hex(),sig):
+            raise HTTPException(403)
         if not -30<=t-int(p['auth_date'])<86400:raise ValueError()
         uid=json.loads(p['user'])['id']
         if type(uid)!=int or uid<=0:raise ValueError()
@@ -179,7 +180,7 @@ def persist(uid,ref,t,a,i):
                     tx.update(matches[0].reference,{'state.refs':firestore.Increment(1)})
         away=step(s,t,a,i)
         tx.set(doc,{'state':s,'score':s['total'],'code':code})
-        return dict(s=s,code=code,away=away,bot=NEW_BOT if new_status=="configured" else BOT)
+        return dict(s=s,code=code,away=away,bot=NEW_BOT)
     out=apply(client.transaction())
     if a=='load':
         out['top']=[{'score':v.get('score'),'code':v.get('code')} for v in players.order_by('score',direction='DESCENDING').limit(10).stream()]

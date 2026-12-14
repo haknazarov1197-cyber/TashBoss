@@ -244,12 +244,20 @@ $('panel').innerHTML=h;$('note').textContent=L('BYK — игровые очки 
 function invite(){if(!bot)return;tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent('https://t.me/'+bot+'?startapp='+code)+'&text='+encodeURIComponent(L('Кто первым откроет бизнес-центр в BOYAKA?','BOYAKA’da kim birinchi biznes markazi ochadi?')))}
 $('lang').onclick=()=>{uz=!uz;try{localStorage.tbLang=uz?'uz':'ru'}catch{}render()}
 function tap(){if(!s.e||!online)return;let f=document.createElement('div');f.className='float';f.textContent='+'+power(s);f.style.left=35+Math.random()*26+'%';document.querySelector('.stage,.control').append(f);setTimeout(()=>f.remove(),660);go('tap')}
-let queue=Promise.resolve()
+let queue=Promise.resolve(),retired=false,warmup=0
 function go(a,i){
+if(retired)return
 if(!live){let old=s.l[i];act(s,now(),a,i);if(a.startsWith("buy")&&s.l[i]>old)notify(i);try{localStorage.tbDemo=JSON.stringify(s)}catch{}a==='tap'?metrics():render();return}
 if(!online&&a!=='load'||busy>=14)return
-busy++;queue=queue.then(async()=>{try{
+busy++;queue=queue.then(async()=>{try{if(retired)return
 let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:tg.initData,a,i}),signal:AbortSignal.timeout(75000)})
+if(res.status===403){
+ online=false
+ document.querySelector('main').innerHTML=`<section class="overview" style="margin-top:22vh;text-align:center"><h1>BOYAKA</h1><p>${L('Открой игру в новом боте. Войди с тем же аккаунтом Telegram, чтобы продолжить.','O‘yinni yangi botda oching. Davom etish uchun shu Telegram hisobidan foydalaning.')}</p><a href="https://t.me/BoyakaGameBot?start=play" style="display:block;background:#ffd36a;color:#15243e;padding:14px;border-radius:12px;font-weight:bold;text-decoration:none">@BoyakaGameBot →</a></section>`
+ retired=true
+ return
+}
+if(res.status===503&&a==='load'&&warmup++<4){setTimeout(()=>go('load'),1800);return}
 if(!res.ok)throw Error()
 let obj=await res.json();let old=s.l[i];s=obj.s;if(a==='load')offline(obj.away);if(a.startsWith('buy')&&s.l[i]>old)notify(i);leaders=obj.top||leaders;code=obj.code;bot=obj.bot;online=true;$('warn').textContent='';a==='tap'?metrics():render()
 }catch{online=false;$('warn').textContent=L('Нет связи. Открой игру заново в Telegram.','Aloqa yo‘q. O‘yinni Telegramda qayta oching.')}finally{busy--}})
