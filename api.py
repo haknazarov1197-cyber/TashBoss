@@ -31,10 +31,10 @@ def database():
 
 hook_status='disabled'
 verified_name=None
-MIGRATE=True
 
 def configure():
     global hook_status,verified_name
+    verified_name=None
     def send(method,**args):
         global hook_status
         hook_status=method
@@ -49,23 +49,14 @@ def configure():
         return
     target=BASE+'/telegram/webhook'
     if send('getWebhookInfo')['url']!=target:
-        if not MIGRATE:
-            hook_status='different_webhook'
-            return
-        send('setWebhook',url=target,secret_token=SECRET,allowed_updates=['message'])
-        if send('getWebhookInfo')['url']!=target:
-            raise ValueError('Webhook mismatch')
-    hook_status='configured'
+        hook_status='different_webhook'
+        return
     for lang in ('','ru','uz','en'):
         opts={'language_code':lang} if lang else {}
         name=send('getMyName',**opts)['name']
         if name!='BOYAKA' and (not lang or name):
-            if not MIGRATE:
-                hook_status='configured_name_mismatch'
-                return
-            send('setMyName',name='BOYAKA',**opts)
-            if send('getMyName',**opts)['name']!='BOYAKA':
-                raise ValueError('Name mismatch')
+            hook_status='configured_name_mismatch'
+            return
     verified_name='BOYAKA'
     hook_status='configured'
 
@@ -94,7 +85,7 @@ def home():
     return FileResponse(Path(__file__).with_name('index.html'),headers={'Cache-Control':'no-store'})
 
 @app.get('/health')
-def health():return {'version':'0.7.1','service':'BOYAKA','telegram':hook_status,'bot_name':verified_name}
+def health():return {'version':'0.7.2','service':'BOYAKA','telegram':hook_status,'bot_name':verified_name}
 
 @app.post('/telegram/webhook')
 async def hook(request:Request):

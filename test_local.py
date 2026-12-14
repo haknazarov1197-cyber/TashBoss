@@ -6,7 +6,7 @@ import api
 from fastapi.testclient import TestClient
 from economy import fresh,step
 c=TestClient(api.app)
-assert c.get('/health').json()['version']=='0.7.1'
+assert c.get('/health').json()['version']=='0.7.2'
 assert 'BOYAKA' in c.get('/').text
 msg={'message':{'chat':{'type':'private','id':7},'text':'/start'}}
 assert c.post('/telegram/webhook',json=msg).status_code==403
@@ -39,15 +39,16 @@ if __name__=='__main__':
 
 from unittest.mock import Mock
 target=api.BASE+'/telegram/webhook'
-for migrate,old,user,expected in [(True,'https://example.org',api.BOT,'configured'),(False,target,api.BOT,'configured'),(False,'https://example.org',api.BOT,'different_webhook'),(True,'','wrong','wrong_bot')]:
-    replies=[{'username':user},{'url':old}]
-    if migrate:replies.extend([True,{'url':target},{'name':'TashBoss'},True])
-    replies.extend([{'name':'BOYAKA'},{'name':''},{'name':''},{'name':''}])
-    with patch.object(api,'MIGRATE',migrate),patch.object(api.httpx,'post',side_effect=[Mock(json=lambda x=x:dict(ok=True,result=x)) for x in replies]) as post:
+for old,user,name,expected in [
+    (target,api.BOT,'BOYAKA','configured'),
+    (target,api.BOT,'TashBoss','configured_name_mismatch'),
+    ('https://example.org',api.BOT,'BOYAKA','different_webhook'),
+    ('','wrong','BOYAKA','wrong_bot')
+]:
+    replies=[{'username':user},{'url':old},{'name':name},{'name':''},{'name':''},{'name':''}]
+    with patch.object(api.httpx,'post',side_effect=[Mock(json=lambda x=x:dict(ok=True,result=x)) for x in replies]) as post:
         api.configure()
         assert api.hook_status==expected
-        if migrate and user==api.BOT:
-            assert post.call_args_list[2].kwargs['json']['secret_token']==api.SECRET
-            assert post.call_args_list[6-1].kwargs['json']['name']=='BOYAKA'
-        else:assert all('/set' not in c.args[0] for c in post.call_args_list)
-print('Bot setup OK (mock Telegram)')
+        assert api.verified_name==('BOYAKA' if expected=='configured' else None)
+        assert all('/set' not in c.args[0] for c in post.call_args_list)
+print('Telegram read-only checks OK')
