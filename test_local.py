@@ -6,7 +6,7 @@ import api
 from fastapi.testclient import TestClient
 from economy import fresh,step
 c=TestClient(api.app)
-assert c.get('/health').json()['version']=='0.9'
+assert c.get('/health').json()['version']=='0.9.1'
 assert 'BOYAKA' in c.get('/').text
 msg={'message':{'chat':{'type':'private','id':7},'text':'/start'}}
 assert c.post('/telegram/webhook',json=msg).status_code==404
@@ -28,13 +28,13 @@ from unittest.mock import Mock
 target=api.BASE+'/telegram/webhook'
 old_menu={'type':'web_app','web_app':{'url':api.BASE+'/'}}
 for user,url,status,count in [(api.BOT,target,'disconnected',7),('wrong',target,'wrong_bot',1),(api.BOT,'https://example.org','other_service',2)]:
-    replies=[{'username':user},{'url':url},old_menu,True,{'type':'commands'},True,{'url':''}]
+    replies=[{'username':user},{'url':url},True,{'url':''},old_menu,True,{'type':'default'}]
     with patch.object(api.httpx,'post',side_effect=[Mock(json=lambda x=x:dict(ok=True,result=x)) for x in replies]) as post:
         api.configure()
         assert api.hook_status==status and post.call_count==count
         if count==7:
-            assert post.call_args_list[5].args[0].endswith('/deleteWebhook')
-            assert not post.call_args_list[5].kwargs['json']['drop_pending_updates']
+            assert post.call_args_list[2].args[0].endswith('/deleteWebhook')
+            assert not post.call_args_list[2].kwargs['json']['drop_pending_updates']
 def simulate(replies):
     with patch.object(api.httpx,'post',side_effect=[Mock(json=lambda x=x:dict(ok=True,result=x)) for x in replies]) as post:
         api.connect_new()

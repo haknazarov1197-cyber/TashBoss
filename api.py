@@ -37,7 +37,8 @@ hook_status='pending' if TOKEN else 'disabled'
 legacy_main=None
 
 def game_menu(menu):
-    url=urlsplit(menu.get('web_app',{}).get('url',''))
+    if not isinstance(menu,dict) or menu.get('type')!='web_app':return False
+    url=urlsplit((menu.get('web_app') or {}).get('url',''))
     return menu.get('type')=='web_app' and url.hostname==HOST and url.scheme=='https' and url.path.rstrip('/') in ('','/webapp')
 
 def configure():
@@ -61,12 +62,14 @@ def configure():
     if current and current!=target:
         hook_status='other_service'
         return
-    if game_menu(send('getChatMenuButton')):
-        send('setChatMenuButton',menu_button={'type':'commands'})
-        if game_menu(send('getChatMenuButton')):raise ValueError('menu')
     if current==target:
         send('deleteWebhook',drop_pending_updates=False)
         if send('getWebhookInfo')['url']==target:raise ValueError('webhook')
+    if game_menu(send('getChatMenuButton')):
+        send('setChatMenuButton',menu_button={'type':'default'})
+        if game_menu(send('getChatMenuButton')):
+            hook_status='menu_pending'
+            raise ValueError('menu')
     hook_status='disconnected'
 
 def connect():
@@ -127,7 +130,7 @@ def home():
     return FileResponse(Path(__file__).with_name('index.html'),headers={'Cache-Control':'no-store'})
 
 @app.get('/health')
-def health():return {'version':'0.9','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
+def health():return {'version':'0.9.1','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
 
 @app.post('/telegram/boyakagame')
 async def hook(request:Request):
