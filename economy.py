@@ -1,4 +1,5 @@
-"""Server-side rules for BOYAKA 1.1."""
+"""Server-side rules for BOYAKA 1.3."""
+import re
 from math import ceil
 
 PRICES = [35,160,650,2700,12500,65000,280000,1250000,6200000,32000000,160000000,900000000]
@@ -16,7 +17,15 @@ def earn(s,n):
     s['total']+=n
     s['b']+=n
 
-ITEMS=[250,2500,18000,90000,800000,9000000,12000,150000,2500000,30000000,600,40000,150000000,500000000]
+ITEMS=[25000, 250000, 2500000, 25000000, 500000000, 250000000000, 4000000, 80000000, 2500000000, 50000000000, 1500, 150000, 3000000000000, 15000000000000]
+FIRMS=[3, 4, 5, 6, 8, 11, 5, 7, 9, 10, 1, 4, 12, 12]
+LEVELS=[10, 18, 28, 40, 60, 105, 30, 50, 75, 90, 3, 15, 130, 160]
+PREV=[-1, 0, 1, 2, 3, 4, -1, 6, 7, 8, -1, -1, 5, 9]
+
+def unlocked(s,i):
+    return (sum(map(bool,s['l']))>=FIRMS[i] and sum(s['l'])>=LEVELS[i]
+            and (PREV[i]<0 or s['items'] & (1<<PREV[i])))
+
 BONUS=[5,8,10,12,15,20,8,12,16,25,5,10,30,40]
 PLANS=[(100,300,20),(5000,1800,1500),(100000,7200,50000)]
 def day_of(t):return (t+18000)//86400
@@ -67,8 +76,12 @@ def step(s,t,a,i=None):
             s['bank'][j]=remain
     away=s['b']-before
     rate=sum(income(s,j) for j in range(12))
+    if a=='avatar' and isinstance(i,dict):
+        sex,name=i.get('sex'),i.get('name','')
+        if type(sex) is int and sex in (0,1) and isinstance(name,str) and re.fullmatch(r"[A-Za-zА-Яа-яЁёҚқҒғЎўҲҳ0-9 ’‘'-]{0,18}",name):
+            s.update(sex=sex,name=name.strip())
     if type(i) is int:
-        if a=='item' and 0<=i<len(ITEMS) and not s['items']>>i&1 and s['b']>=ITEMS[i]:
+        if a=='item' and 0<=i<len(ITEMS) and unlocked(s,i) and not s['items']>>i&1 and s['b']>=ITEMS[i]:
             s['items']|=1<<i
             s['bonus']+=BONUS[i]
             s['b']-=ITEMS[i]

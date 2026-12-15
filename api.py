@@ -129,12 +129,16 @@ app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 def home():
     return FileResponse(Path(__file__).with_name('index.html'),headers={'Cache-Control':'no-store'})
 
+@app.get('/heroine.webp')
+def heroine():
+    return FileResponse(Path(__file__).with_name('heroine.webp'),media_type='image/webp')
+
 @app.get('/ranks.webp')
 def ranks():
     return FileResponse(Path(__file__).with_name('ranks.webp'),media_type='image/webp')
 
 @app.get('/health')
-def health():return {'version':'1.1','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
+def health():return {'version':'1.3','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
 
 @app.post('/telegram/boyakagame')
 async def hook(request:Request):
@@ -170,7 +174,7 @@ def auth(raw,t):
 
 def public(v):
     state=v.get('state',{})
-    return dict(code=v['code'],score=v['score'],items=state.get('items',0),
+    return dict(sex=state.get('sex',0),name=state.get('name',''),code=v['code'],score=v['score'],items=state.get('items',0),
                 region=state.get('region',-1),owned=sum(bool(x) for x in state.get('l',[])))
 
 def persist(uid,ref,t,a,i):
@@ -208,7 +212,7 @@ def persist(uid,ref,t,a,i):
                 s['gems']+=2
         values.update(state=s,score=s['total'],code=code)
         tx.set(doc,values)
-        if s['weekly']!=previous or a in ('region','item','boards'):
+        if s['weekly']!=previous or a in ('region','item','boards','avatar'):
             tx.set(week.collection('scores').document(code),dict(public(values),points=s['weekly']))
         delta=s['weekly']-(previous if old_region>=0 else 0)
         if s['region']>=0 and delta>0:
@@ -233,7 +237,7 @@ def play(payload:dict):
     t=int(time.time())
     uid,ref=auth(payload.get('data'),t)
     a=payload.get('a')
-    if a not in ('load','tap','buy','buy5','buy10','buyMax','up','man','task','daily','badge','rush','boost','friends','invest','boards','region','guess','combo','item','event','project','collect'):
+    if a not in ('load','avatar','tap','buy','buy5','buy10','buyMax','up','man','task','daily','badge','rush','boost','friends','invest','boards','region','guess','combo','item','event','project','collect'):
         raise HTTPException(400)
     try:return persist(uid,ref or payload.get("ref"),t,a,payload.get('i'))
     except Exception:raise HTTPException(503,'Game storage unavailable') from None

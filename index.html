@@ -53,6 +53,20 @@ body{background:#0c1021}main{background:linear-gradient(#1e2950,#0c1229 62%);pad
 @keyframes entrance{from{opacity:0;transform:translateY(5px)}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition:none!important}}
 .tierpick{display:flex;gap:4px;padding:3px 1px}.tierpick button{flex:1;min-width:0;padding:8px 1px;font-size:clamp(10px,2.8vw,12px);color:#c7d5f0;background:#28385e;border-radius:9px}.tierpick button:first-child{flex:1.35}.tierpick button[aria-pressed=true]{background:#ffd265;color:#242036}.job{font-size:10px;color:#f9cf77;margin:1px 0}.special strong{font-size:clamp(12px,3.5vw,15px)}.special .effect{overflow-wrap:anywhere}.special .figure{align-self:center}.overview .rail{margin:9px 0 6px}
+.heroine.mini,.heroine.scene{background-image:url("heroine.webp")}
+#hero{color:#fff;background:linear-gradient(150deg,#20396a,#101b35 75%);border:1px solid #415883;width:min(92vw,410px);box-sizing:border-box;padding:22px;border-radius:24px;text-align:center}
+#hero::backdrop{background:#050c20e8}
+#hero h2{font-size:22px;margin:16px 0}
+#hero small{line-height:1.5;display:block}
+#hero .pair{display:flex;gap:10px;margin:18px 0}
+#hero .pair button{flex:1;background:#152342;border-radius:18px;padding:8px 0 12px;color:white;border:2px solid transparent}
+#hero .pair button[aria-pressed=true]{border-color:#ffd163;color:#ffdb87;background:#263b65}
+#hero .mini{display:block;width:min(26vw,108px);height:min(26vw,108px);margin:4px auto 12px;border:0}
+#hero input{display:block;width:100%;background:#0f1931;border:1px solid #516285;color:white;border-radius:12px;padding:12px;font-size:16px;box-sizing:border-box;margin:10px 0}
+#hero .gold{width:100%;margin-top:14px;padding:13px}
+.asset button{max-width:38%;overflow-wrap:anywhere}
+button{touch-action:manipulation}
+button:active:not(:disabled){transform:scale(.96);filter:brightness(1.2)}
 </style>
 <div id="intro" role="status"><div class="city"></div><div class="brand"><div class="art"></div><h1>BOY<em>AKA</em></h1><small id="tag">От самсахоны до Tashkent City</small><div class="loader"></div></div></div>
 <div hidden id="toast" role="status"></div><main><header><div id="who" style="display:contents"></div><button id="gems" onclick="visit(3)"></button><span id="mode"></span><button id="lang"></button></header>
@@ -67,7 +81,8 @@ const gifts=[40,75,150,250,500,750,1500]
 const today=t=>Math.floor((t+18000)/86400)
 const limits=[0,1e4,1e5,1e6,1e7,1e8,1e9,1e11],ranks=['Oddiy bola','Savdogar','Tadbirkor','Biznesmen','Millioner','Magnat','Milliarder','BOY AKA']
 function rank(s){return limits.filter(v=>s.total>=v).length-1}
-const items=[250, 2500, 18000, 90000, 800000, 9000000, 12000, 150000, 2500000, 30000000, 600, 40000, 150000000, 500000000],bonuses=[5, 8, 10, 12, 15, 20, 8, 12, 16, 25, 5, 10, 30, 40],plans=[[100, 300, 20], [5000, 1800, 1500], [100000, 7200, 50000]]
+const requiredFirms=[3, 4, 5, 6, 8, 11, 5, 7, 9, 10, 1, 4, 12, 12],requiredLevels=[10, 18, 28, 40, 60, 105, 30, 50, 75, 90, 3, 15, 130, 160],previousItem=[-1, 0, 1, 2, 3, 4, -1, 6, 7, 8, -1, -1, 5, 9]
+const items=[25000, 250000, 2500000, 25000000, 500000000, 250000000000, 4000000, 80000000, 2500000000, 50000000000, 1500, 150000, 3000000000000, 15000000000000],bonuses=[5, 8, 10, 12, 15, 20, 8, 12, 16, 25, 5, 10, 30, 40],plans=[[100, 300, 20], [5000, 1800, 1500], [100000, 7200, 50000]]
 const bits=n=>n.toString(2).split('1').length-1
 function trio(d){let pool=prices.map((_,i)=>i),m=0;for(let j=0;j<3;j++){d=d*48271%2147483647;m|=1<<pool.splice(d%pool.length,1)[0]}return m}
 function eventIndex(s,t){let n=s.l.filter(Boolean).length;return n?((Math.floor(t/900)+17)*48271%2147483647)%n:-1}
@@ -116,9 +131,13 @@ function sync(s,t){
  s.phase[i]=elapsed%period
  }
 }
+function eligible(s,i){
+ return s.l.filter(Boolean).length>=requiredFirms[i]&&s.l.reduce((x,y)=>x+y,0)>=requiredLevels[i]&&(previousItem[i]<0||!!(s.items>>previousItem[i]&1))
+}
 function act(s,t,a,i){
  sync(s,t);t=s.t
- if(a==='item'&&items[i]&&!(s.items>>i&1)&&s.b>=items[i]){s.items|=1<<i;s.bonus+=bonuses[i];s.b-=items[i]}
+ if(a==='avatar'){s.sex=i.sex;s.name=i.name}
+ if(a==='item'&&items[i]&&eligible(s,i)&&!(s.items>>i&1)&&s.b>=items[i]){s.items|=1<<i;s.bonus+=bonuses[i];s.b-=items[i]}
  if(a==='project'&&plans[i]&&s.plan<0&&s.b>=plans[i][0]){s.b-=plans[i][0];s.plan=i;s.end=t+plans[i][1]}
  if(a==='collect'&&s.plan>=0&&s.end<=t){let [p,_,n]=plans[s.plan];s.b+=p;earn(s,n);s.plan=-1;s.end=0}
  if(a==='event'&&i>=0&&i===eventIndex(s,t)&&s.slot!==Math.floor(t/900)&&t>=s.until)Object.assign(s,{hot:i,until:t+60,slot:Math.floor(t/900)})
@@ -169,10 +188,10 @@ function skyline(){
 let b='';for(let i=0;i<21;i++){let h=25+((i*73)%87),x=i*22;b+='<rect x="'+x+'" y="'+(210-h)+'" width="20" height="'+h+'" fill="'+(i%2?'#16473f':'#21554c')+'"/>';for(let j=1;j<h/12;j++)b+='<path d="M'+(x+4)+' '+(210-j*11)+'h12" stroke="'+(j%4?'#397368':'#ffcd7b')+'" stroke-dasharray="4 3" stroke-width="3"/>'}
 return '<svg viewBox="0 0 460 230"><path fill="#25574f" d="M0 123L48 86 66 92 99 66 128 92 240 117 368 83 417 50 460 90V220H0Z"/>'+b+'<g stroke="#afc8ac" fill="none"><path d="M36 196L75 90 110 196M75 194V27L78 14 79 90" stroke-width="3"/><path d="M56 165L75 107 92 165M55 146H95M61 128H88"/></g><path fill="#ffd17d" d="M58 86H94L85 98H66ZM65 79H87V84H65ZM75 4H78V24H75Z"/><path fill="#103831" d="M338 210V147Q363 99 388 147V210M397 210V116L406 92 415 116V210Z"/><path d="M0 208H460" stroke="#77dcb0"/><path d="M0 216H460" stroke="#4f8476" stroke-dasharray="14 6"/></svg>'}
 function metrics(){
-if($('who').dataset.rank!==rank(s)+'-'+uz+'-'+s.partners){$('who').innerHTML=portrait();$('who').dataset.rank=rank(s)+'-'+uz+'-'+s.partners}
+if($('who').dataset.rank!==rank(s)+'-'+uz+'-'+s.partners+'-'+s.sex){$('who').innerHTML=portrait();$('who').dataset.rank=rank(s)+'-'+uz+'-'+s.partners+'-'+s.sex}
 $('gems').textContent='◆ '+s.gems
 
-$('balance').textContent=short(s.b);$('grade').textContent=ranks[rank(s)]
+$('balance').textContent=short(s.b);$('grade').textContent=titleAt(rank(s))
 $('stats').textContent='+'+power(s)+L(' за тап',' har bosishda')+'   ·   +'+short(currentRate(s))+L(' BYK/сек',' BYK/soniya')
 if($('energy')){$('energy').textContent='⚡ '+s.e+' / 120';$('fill').style.width=s.e/1.2+'%';$('boost').disabled=s.e>60||s.boost>now();$('boost').textContent=s.boost>now()?(s.boost-now())+' s':'+60 ⚡'}
 if($('cash')){$('cash').textContent=short(s.b)+' BYK';$('tapPower').textContent='+'+short(currentRate(s))+L(' BYK/с',' BYK/s')+' · ⚡ '+s.e+' / 120';$('quick').disabled=s.e<1||!online}
@@ -180,7 +199,7 @@ refreshRows();updates()}
 function art(i){return `<div class="art" style="background-position:${(i%4)*100/3}% ${Math.floor(i/4)*100/3}%"></div>`}
 function portrait(){
  let r=rank(s)
- return artRank(r,true)+'<div class="identity"><strong>BOY<em>AKA</em></strong><small>'+ranks[r]+' · ×'+(1+s.partners)+'</small></div>'
+ return artRank(r,true)+'<div class="identity"><strong>BOY<em>AKA</em></strong><small>'+titleAt(r)+' · ×'+(1+s.partners)+'</small></div>'
 }
 const tabPages=[1,0,2,3,4,5]
 paths[1]='M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M8 8H16M12 8V16'
@@ -212,27 +231,66 @@ function tone(hz=510){
 function toggleSound(){sound=!sound;try{localStorage.bykSound=sound?'1':'0'}catch{}tone();render()}
 document.addEventListener('click',e=>{if(e.target.closest('button:not(:disabled)'))tone(e.target.closest('.gold,[data-buy]')?780:380)},true)
 function tabs(arr,k,fn){return `<div class="switch">${arr.map((n,i)=>`<button class="${i===k?'sel':''}" onclick="${fn}=${i};render()">${n}</button>`).join('')}</div>`}
-function artRank(r,avatar=false){
+function artRank(r,avatar=false,sex=s.sex){
  let col=r%2,row=r>>1
- return `<div class="${avatar?'mini':'scene'}" style="--x:${col};--y:${row}"></div>`
+ return `<div class="${avatar?'mini':'scene'} ${sex===1?'heroine':''}" style="--x:${col};--y:${row}"></div>`
 }
-function self(){return {score:s.total,items:s.items,region:s.region,owned:s.l.filter(Boolean).length,code}}
+function self(){return {sex:s.sex,name:s.name,score:s.total,items:s.items,region:s.region,owned:s.l.filter(Boolean).length,code}}
 function passport(v,own=false){
  let r=rank({total:v.score}),next=limits[r+1],pc=next?100*(v.score-limits[r])/(next-limits[r]):100
- return `<div class="passport">${artRank(r)}<div class="stamp">${r+1} / 8</div><div class="passbody"><div class="line"><strong>${ranks[r]}</strong><small>${own?L('Мой профиль','Profilim'):'#'+v.code.slice(0,6)}</small></div>
+ return `<div class="passport">${artRank(r,false,v.sex||0)}<div class="stamp">${r+1} / 8</div><div class="passbody"><div class="line"><strong>${titleAt(r,v.sex||0)}</strong><small>${safeName(v.name)||(own?L('Мой профиль','Profilim'):'#'+v.code.slice(0,6))}</small></div>
  <div class="line"><span>${L('Заработано','Jami')} · <span ${own?'id=pScore':''}>${short(v.score)} BYK</span></span><span>${v.owned}/12 ${L('бизнесов','biznes')}</span></div>
- ${next?`<div class="rail"><i ${own?'id=pBar':''} style="width:${pc}%"></i></div><small>${L('До','Keyingi')} ${ranks[r+1]} · <span ${own?'id=pRest':''}>${short(next-v.score)} BYK</span></small>`:'👑 BOY AKA'}
+ ${next?`<div class="rail"><i ${own?'id=pBar':''} style="width:${pc}%"></i></div><small>${L('До','Keyingi')} ${titleAt(r+1,v.sex||0)} · <span ${own?'id=pRest':''}>${short(next-v.score)} BYK</span></small>`:'👑 BOY AKA'}
  ${v.region>=0?`<small>⚑ ${towns()[v.region]}</small>`:''}</div></div>`
 }
 function inventory(v){
  return `<h2>${L('Имущество','Mulk')} · ${bits(v.items)}/14</h2><div class="chips">${goods().map((n,i)=>v.items>>i&1?`<span>${symbols[i]} ${n}</span>`:'').join('')||L('Пока нет покупок','Hali xaridlar yo‘q')}</div>`
 }
+function titleAt(r,sex=s.sex){
+ return sex===1?['Oddiy qiz','Savdogar','Tadbirkor','Biznes ayol','Millioner','Magnat','Milliarder','BOYAKA'][r]:ranks[r]
+}
+function safeName(name){
+ return typeof name==='string'&&/^[A-Za-zА-Яа-яЁёҚқҒғЎўҲҳ0-9 ’‘'-]{0,18}$/u.test(name)?name.trim():''
+}
+function closeHero(){$('hero')?.remove()}
+function maybeHero(){if(online&&s.sex==null)editHero()}
+function editHero(){
+ if($('hero')||!online)return
+ const d=document.createElement('dialog')
+ d.id='hero'
+ let selected=s.sex
+ d.innerHTML=`<strong>BOY<em>AKA</em></strong>
+ <h2>${L('Выбери персонажа','Qahramonni tanlang')}</h2>
+ <small>${L('Доход одинаковый. Образ можно менять бесплатно.','Daromad bir xil. Qiyofani bepul almashtirish mumkin.')}</small>
+ <div class="pair">${L(['Парень','Девушка'],['Yigit','Qiz']).map((label,i)=>`<button>${artRank(rank(s),true,i)}${label}</button>`).join('')}</div>
+ <label>${L('Имя в рейтинге · по желанию','Reytingdagi ism · ixtiyoriy')}<input maxlength="18" autocomplete="off" placeholder="${L('Псевдоним','Taxallus')}"></label>
+ <small role="alert"></small><button class="gold">${L('Сохранить','Saqlash')}</button>`
+ document.body.append(d)
+ const input=d.querySelector('input'),save=d.querySelector('.gold'),pair=d.querySelectorAll('.pair button')
+ input.value=safeName(s.name)
+ function choose(n){selected=n;pair.forEach((b,i)=>b.setAttribute('aria-pressed',String(n===i)));save.disabled=n==null}
+ pair.forEach((b,i)=>b.onclick=()=>choose(i))
+ choose(selected)
+ save.onclick=()=>{
+  const name=input.value.trim()
+  if(name&&!safeName(name)){d.querySelector('small[role]').textContent=L('Используй буквы и цифры','Harf va raqamlardan foydalaning');return}
+  if(!online||busy>=14)return
+  save.disabled=true;save.textContent=L('Сохраняем…','Saqlanmoqda…')
+  go('avatar',{sex:selected,name})
+  if(!live)closeHero()
+ }
+ d.showModal()
+}
+
 function profile(){
  let h=tabs(L(['Профиль','Магазин','Проекты'],['Profil','Do‘kon','Loyihalar']),prefs,'prefs')
- if(!prefs)return h+passport(self(),true)+`<div class="line settings"><button onclick="toggleSound()">${L('Звук','Ovoz')} · ${sound?L('Вкл','Yoqilgan'):L('Выкл','O‘chiq')}</button><button onclick="prefs=1;render()">+${s.bonus}% · ${L('Магазин','Do‘kon')} →</button></div>`+inventory(s)+`<h2>${L('Карьера','Karyera')}</h2>${ranks.map((v,j)=>`<div class="tier ${rank(s)===j?'here':''}">${artRank(j,true)}<b>${v}</b><small>${short(limits[j])} BYK ${j<=rank(s)?'✓':''}</small></div>`).join('')}`
+ if(!prefs)return h+passport(self(),true)+`<button class="wide" onclick="editHero()">${L("Изменить персонажа","Qahramonni o‘zgartirish")}</button><div class="line settings"><button onclick="toggleSound()">${L('Звук','Ovoz')} · ${sound?L('Вкл','Yoqilgan'):L('Выкл','O‘chiq')}</button><button onclick="prefs=1;render()">+${s.bonus}% · ${L('Магазин','Do‘kon')} →</button></div>`+inventory(s)+`<h2>${L('Карьера','Karyera')}</h2>${ranks.map((v,j)=>`<div class="tier ${rank(s)===j?'here':''}">${artRank(j,true)}<b>${titleAt(j)}</b><small>${short(limits[j])} BYK ${j<=rank(s)?'✓':''}</small></div>`).join('')}`
  if(prefs===1)return h+`<div class="overview tools"><b>${L('Доход бизнесов','Biznes daromadi')} +${s.bonus}%</b><small>${L('Бонусы складываются и остаются после перезапуска. Доход округляется вверх до целого BYK.','Bonuslar qo‘shiladi va qayta boshlaganda saqlanadi. Daromad yuqoriga yaxlitlanadi.')}</small></div>`+goods().map((n,i)=>{
- let has=s.items>>i&1
- return ([0,6,10,12].includes(i)?`<h2>${L({0:'Гараж',6:'Недвижимость',10:'Аксессуары',12:'Самолёт и яхта'},{0:'Garaj',6:'Ko‘chmas mulk',10:'Aksessuarlar',12:'Samolyot va yaxta'})[i]}</h2>`:'')+`<div class="card asset"><span>${symbols[i]}</span><div><b>${n}</b><small>+${bonuses[i]}%</small></div><button class="gold" data-cost="${items[i]}" ${has?'disabled data-owned':''} onclick="go('item',${i})">${has?'✓':short(items[i])+' BYK'}</button></div>`
+ let has=s.items>>i&1,ok=eligible(s,i),pre=previousItem[i]
+ let goals=[[L('Бизнесы','Bizneslar'),s.l.filter(Boolean).length,requiredFirms[i]],[L('Сумма уровней','Jami daraja'),s.l.reduce((x,y)=>x+y,0),requiredLevels[i]]]
+ let details=goals.map(([name,x,y])=>'<small>'+name+' '+(x>=y?'✓':x+'/'+y)+'</small>').join('')
+ if(pre>=0)details+='<small>'+goods()[pre]+(s.items>>pre&1?' ✓':' 🔒')+'</small>'
+ return ([0,6,10,12].includes(i)?`<h2>${L({0:'Гараж',6:'Недвижимость',10:'Аксессуары',12:'Самолёт и яхта'},{0:'Garaj',6:'Ko‘chmas mulk',10:'Aksessuarlar',12:'Samolyot va yaxta'})[i]}</h2>`:'')+`<div class="card asset"><span>${symbols[i]}</span><div><b>${n}</b><small>+${bonuses[i]}%</small>${has?"":details}</div><button class="gold" data-cost="${items[i]}" ${has||!ok?'disabled data-owned':''} onclick="go('item',${i})">${has?'✓':(ok?'':'🔒 ')+short(items[i])+' BYK'}</button></div>`
  }).join('')
  let n=s.plan
  return h+`<div class="overview"><b>${L('Игровые инвестиции','O‘yin investitsiyalari')}</b><small>${L('Один проект за раз. По таймеру забери вложенные BYK и прибыль.','Bir vaqtda bitta loyiha. Vaqt tugagach BYK va foydani oling.')}</small></div>`+plans.map(([p,d,g],i)=>`<div class="card"><div><b>${projects()[i]}</b><small>${d/60} ${L('мин','daq')} · ${short(p)} → ${short(p+g)} BYK</small></div>${n===i?`<button class="gold" id="collect" onclick="go('collect')"></button>`:`<button ${n>=0?'disabled data-owned':''} data-cost="${p}" onclick="go('project',${i})">${L('Вложить','Kiritish')}</button>`}</div>`).join('')+investor()
@@ -263,7 +321,7 @@ function chooseRegion(i){
 let shown=[]
 function table(arr,weekly=false){
  shown=arr
- return arr.map((v,i)=>`<button class="tier ${v.code===code?'here':''}" onclick="viewed=shown[${i}];render();scrollTo(0,0)"><b>${i+1}</b>${artRank(rank({total:v.score}),true)}<div>${v.code===code?L('Ты','Siz'):'#'+v.code.slice(0,6)}<small>${ranks[rank({total:v.score})]}</small></div><strong>${short(weekly?v.points:v.score)} ›</strong></button>`).join('')
+ return arr.map((v,i)=>`<button class="tier ${v.code===code?'here':''}" onclick="viewed=shown[${i}];render();scrollTo(0,0)"><b>${i+1}</b>${artRank(rank({total:v.score}),true,v.sex||0)}<div>${v.code===code?L('Ты','Siz'):safeName(v.name)||'#'+v.code.slice(0,6)}<small>${titleAt(rank({total:v.score}),v.sex||0)}</small></div><strong>${short(weekly?v.points:v.score)} ›</strong></button>`).join('')
 }
 function social(){
  if(viewed)return `<button onclick="viewed=null;render()">← ${titles()[page]}</button>`+passport(viewed)+inventory(viewed)
@@ -443,16 +501,16 @@ let obj=await res.json();let old=s.l[i];s=obj.s;expand(s);if(a==='load')offline(
  }
  if(a==='load'&&[2,4].includes(page))setTimeout(()=>go('boards',page===2?1:0),0)
  if(a==='region')setTimeout(()=>go('boards',0),0)
- code=obj.code;bot=obj.bot;online=true;$('warn').textContent=obj.boardError?L('Не удалось обновить рейтинг','Reyting yangilanmadi'):'';a==='tap'?metrics():render()
-}catch{if(a!=='boards')online=false;$('warn').textContent=L('Нет связи. Открой игру заново в Telegram.','Aloqa yo‘q. O‘yinni Telegramda qayta oching.')}finally{busy--}})
+ code=obj.code;bot=obj.bot;online=true;if(a==='load'&&!$('intro'))maybeHero();if(a==='avatar')closeHero();$('warn').textContent=obj.boardError?L('Не удалось обновить рейтинг','Reyting yangilanmadi'):'';a==='tap'?metrics():render()
+}catch{if(a==='avatar'){closeHero()}if(a!=='boards')online=false;$('warn').textContent=L('Нет связи. Открой игру заново в Telegram.','Aloqa yo‘q. O‘yinni Telegramda qayta oching.')}finally{busy--}})
 }
 function offline(n){if(n<=0)return;$('toast').textContent=L('За время отсутствия +','Oflayn daromad +')+F(n)+' BYK';$('toast').hidden=false;clearTimeout(window.tbTimer);window.tbTimer=setTimeout(()=>$('toast').hidden=true,3200)}
 if(!live){let prev=s.b;sync(s,now());offline(s.b-prev)}
-$('tag').textContent=L('От обычного парня до большого босса!','Oddiy boladan — Boy Akagacha!')
+$('tag').textContent=L('Построй свою бизнес-империю!','O‘z biznes imperiyangizni quring!')
 document.querySelector('.city').innerHTML=skyline().replaceAll('#16473f','#0d1637').replaceAll('#21554c','#111e45').replaceAll('#25574f','#253969').replaceAll('#397368','#445d96').replaceAll('#103831','#101937')
 function reveal(){
  const el=$('intro');if(!el)return
- el.classList.add('out');setTimeout(()=>el.remove(),300)
+ maybeHero();el.classList.add('out');setTimeout(()=>el.remove(),300)
 }
 render();if(live)$('warn').textContent=L('Загрузка профиля…','Profil yuklanmoqda…');go('load')
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
