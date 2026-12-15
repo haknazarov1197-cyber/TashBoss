@@ -1,4 +1,4 @@
-"""Server-side rules for BOYAKA 2.0."""
+"""Server-side rules for BOYAKA 2.1."""
 import re
 from math import ceil
 
@@ -82,6 +82,8 @@ def event_index(s,t):
 def step(s,t,a,i=None):
     for k,v in dict(items=0,bonus=0,plan=-1,end=0,region=-1,slot=-1,hot=-1,until=0,week=-1,weekly=0,
                     comboDay=-1,raised=0,solved=0,won=0,hint=-1).items():s.setdefault(k,v)
+    s.setdefault('taught',bool(any(s['l']) or s['total'] or s.get('sex') is not None))
+    s.setdefault('sales',[0]*12)
     t=max(t,s['t'])
     day=day_of(t)
     if s['week']!=week_of(t):s.update(week=week_of(t),weekly=0)
@@ -105,6 +107,8 @@ def step(s,t,a,i=None):
         if not levels[0]:s['b']=max(35,s['b'])
         s.pop('e',None)
         s.pop('boost',None)
+    qualified=s['taps']
+    window=min(d,max(0,s.get('deadline',0)-(t-elapsed)))
     for j,v in enumerate(levels):
         if not v or not (s['man'][j] or s['active']>>j&1):continue
         length=period(s,j)
@@ -116,10 +120,36 @@ def step(s,t,a,i=None):
         boosted=min(cycles,(phase+extra)//length) if s['hot']==j and extra else 0
         s['phase'][j]=left
         if cycles:
-            earn(s,(cycles+9*boosted)*payout(s,j))
+            revenue=(cycles+(s.get('eventMult',10)-1)*boosted)*payout(s,j)
+            earn(s,revenue)
+            s['sales'][j]+=revenue
+            if s['sales'][j]>9007199254740991:s['sales'][j]=float(s['sales'][j])
+            qualified+=min(cycles,(phase+window)//length)
             s['taps']+=cycles
     away=s['b']-before
     rate=sum(payout(s,j)//period(s,j) for j in range(12) if s['man'][j])
+    if a=='guide':s['taught']=True
+    if a=='car' and type(i) is int and 0<=i<6 and s['items']>>i&1:s['car']=i
+    if s.get('deadline',0):
+        if qualified>=s['target']:
+            s['gems']+=2
+            s['deadline']=0
+        elif t>s['deadline']:s['deadline']=0
+    if a=='contract' and type(i) is int and i==t//900 and levels[0] and s.get('contractSlot',-1)!=i and t>=s.get('deadline',0):
+        s.update(contractSlot=i,deadline=t+120,target=s['taps']+10)
+    if a=='bundle' and isinstance(i,list) and 1<=len(i)<=108 and all(type(k) is int and 0<=k<108 for k in i):
+        copy=s['up'][:]
+        due=0
+        for idx in i:
+            tier,j=divmod(idx,12)
+            if not levels[j] or copy[j]!=tier:break
+            copy[j]+=1
+            due+=TIERS['up'][tier]*PRICES[j]
+        else:
+            if due<=s['b']:
+                s['b']-=due
+                s['up']=copy
+                for idx in i:s['raised']|=1<<(idx%12)
     if a=='avatar' and isinstance(i,dict):
         sex,name=i.get('sex'),i.get('name','')
         if type(sex) is int and sex in (0,1) and isinstance(name,str) and re.fullmatch(r"[A-Za-zА-Яа-яЁёҚқҒғЎўҲҳ0-9 ’‘'-]{0,18}",name):
@@ -132,7 +162,9 @@ def step(s,t,a,i=None):
         if a=='project' and s['plan']==-1 and 0<=i<len(PLANS) and s['b']>=PLANS[i][0]:
             s.update(b=s['b']-PLANS[i][0],plan=i,end=t+PLANS[i][1])
         if a=='event' and i>=0 and i==event_index(s,t) and s['slot']!=t//900 and t>=s['until']:
-            s.update(hot=i,until=t+60,slot=t//900)
+            kind=((t//900)*48271%2147483647)%3
+            length=max(period(s,i),[60,120,180][kind])
+            s.update(hot=i,until=t+length,eventMult=[10,5,3][kind],eventLength=length,slot=t//900)
         if a=='guess' and 0<i<4096 and i.bit_count()==3 and not s['solved']:
             s['hint']=(trio(day)&i).bit_count()
             if s['hint']==3:s['solved']=i
@@ -166,11 +198,11 @@ def step(s,t,a,i=None):
             earn(s,[30,50,250][i])
     day=(t+18000)//86400
     if a=='daily' and s['day']<day:
-        j=s['days']%7
+        j=s['days']%30
         s['days']+=1
         s['day']=day
-        earn(s,[40,75,150,250,500,750,1500][j])
-        s['gems']+=5 if j==6 else 1
+        earn(s,[40, 75, 150, 250, 500, 750, 1500, 1000, 1250, 3000, 1750, 2000, 2250, 2500, 5500, 3000, 3250, 3500, 3750, 8000, 4250, 4500, 4750, 5000, 10500, 5500, 5750, 6000, 6250, 13000][j])
+        s['gems']+=10 if j==29 else 5 if j in (6,13,20,27) else 1
     flags=[s['taps']>=100,any(s['man']),sum(map(bool,levels))>=3,max(levels)>=10,s['total']>=1000000,all(levels)]
     s['record']|=sum(1<<j for j,f in enumerate(flags) if f)
     if a=='badge' and type(i) is int and 0<=i<6 and (s['record'] & ~s['medals'])&(1<<i):

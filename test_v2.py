@@ -85,9 +85,40 @@ def test_api():
             assert c.post('/api',json=obj).json()['s']['l'][0]==1
             obj['i']['ops']=[['tap',None]]
             assert c.post('/api',json=obj).status_code==400
-            assert c.get('/health').json()['version']=='2.0'
+            assert c.get('/health').json()['version']=='2.1'
     print('API, CORS and repeat batches OK with mocked auth and storage')
 
+def test_new_features():
+    s=fresh(1)
+    step(s,1,'load')
+    assert not s['taught']
+    step(s,1,'avatar',{'sex':1,'name':'Zebo'})
+    step(s,1,'guide')
+    assert s['taught'] and s['b']==35
+    step(s,1,'car',0)
+    assert 'car' not in s
+    s['items']=1
+    step(s,1,'car',0)
+    assert s['car']==0
+    step(s,1,'buy',0)
+    s['b']=2000
+    step(s,1,'bundle',[0,12])
+    assert s['up'][0]==2 and s['b']==1300
+    step(s,1,'bundle',[0,12])
+    assert s['b']==1300
+    step(s,1,'man',0)
+    step(s,1,'contract',0)
+    step(s,150,'load')
+    assert s['gems']==2 and s['sales'][0]>0
+    step(s,152,'load')
+    assert s['gems']==2
+    for i in range(30):
+     step(s,86400*i+201,'daily')
+     step(s,86400*i+201,'daily')
+    assert s['days']==30 and s['gems']==57
+    print('2.1 guide/garage/bundle/contract/calendar OK')
+
 if __name__=='__main__':
+    test_new_features()
     test_rules()
     test_api()

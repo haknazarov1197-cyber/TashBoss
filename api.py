@@ -151,7 +151,7 @@ def ranks():
     return FileResponse(Path(__file__).with_name('ranks.webp'),media_type='image/webp')
 
 @app.get('/health')
-def health():return {'version':'2.0','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
+def health():return {'version':'2.1','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
 
 @app.post('/telegram/boyakagame')
 async def hook(request:Request):
@@ -187,7 +187,7 @@ def auth(raw,t):
 
 def public(v):
     state=v.get('state',{})
-    return dict(sex=state.get('sex',0),name=state.get('name',''),code=v['code'],score=v['score'],items=state.get('items',0),
+    return dict(car=state.get('car',-1),sex=state.get('sex',0),name=state.get('name',''),code=v['code'],score=v['score'],items=state.get('items',0),
                 region=state.get('region',-1),owned=sum(bool(x) for x in state.get('l',[])))
 
 def persist(uid,ref,t,a,i):
@@ -233,7 +233,7 @@ def persist(uid,ref,t,a,i):
                 s['gems']+=2
         values.update(state=s,score=s['total'],code=code)
         tx.set(doc,values)
-        if s['weekly']!=previous or a in ('region','item','boards','avatar') or (a=='batch' and any(k in ('region','item','avatar','invest') for k,_ in i['ops'])):
+        if s['weekly']!=previous or a in ('region','item','boards','avatar','car') or (a=='batch' and any(k in ('region','item','avatar','invest','car') for k,_ in i['ops'])):
             tx.set(week.collection('scores').document(code),dict(public(values),points=s['weekly']))
         delta=s['weekly']-(previous if old_region>=0 else 0)
         if s['region']>=0 and delta>0:
@@ -258,7 +258,7 @@ def play(payload:dict):
     t=int(time.time())
     uid,ref=auth(payload.get('data'),t)
     a=payload.get('a')
-    allowed=('avatar','start','buy','buy5','buy10','buyMax','buyNext','up','man','gemUp','fundUp',
+    allowed=('guide','car','contract','bundle','avatar','start','buy','buy5','buy10','buyMax','buyNext','up','man','gemUp','fundUp',
              'task','daily','badge','rush','friends','invest','region','guess','combo','item','event','project','collect')
     if a=='batch':
         batch=payload.get('i')
