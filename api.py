@@ -161,6 +161,14 @@ app.add_middleware(CORSMiddleware,allow_origins=[PLAY],allow_methods=['POST'],al
 def home():
     return FileResponse(Path(__file__).with_name('index.html'),headers={'Cache-Control':'no-store'})
 
+@app.get('/world.webp')
+def world_art():
+    return FileResponse(Path(__file__).with_name('world.webp'),media_type='image/webp')
+
+@app.get('/ride.webp')
+def ride_art():
+    return FileResponse(Path(__file__).with_name('ride.webp'),media_type='image/webp')
+
 @app.get('/heroine.webp')
 def heroine():
     return FileResponse(Path(__file__).with_name('heroine.webp'),media_type='image/webp')
@@ -170,7 +178,7 @@ def ranks():
     return FileResponse(Path(__file__).with_name('ranks.webp'),media_type='image/webp')
 
 @app.get('/health')
-def health():return {'version':'2.2','service':'BoyAka','branding':brand_status,'TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
+def health():return {'version':'2.3','service':'BoyAka','branding':brand_status,'TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
 
 @app.post('/telegram/boyakagame')
 async def hook(request:Request):

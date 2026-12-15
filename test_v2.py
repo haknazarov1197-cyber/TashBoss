@@ -85,7 +85,7 @@ def test_api():
             assert c.post('/api',json=obj).json()['s']['l'][0]==1
             obj['i']['ops']=[['tap',None]]
             assert c.post('/api',json=obj).status_code==400
-            assert c.get('/health').json()['version']=='2.2'
+            assert c.get('/health').json()['version']=='2.3'
     print('API, CORS and repeat batches OK with mocked auth and storage')
 
 def test_new_features():
