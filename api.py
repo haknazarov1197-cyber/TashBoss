@@ -151,7 +151,7 @@ def ranks():
     return FileResponse(Path(__file__).with_name('ranks.webp'),media_type='image/webp')
 
 @app.get('/health')
-def health():return {'version':'2.1','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
+def health():return {'version':'2.2','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
 
 @app.post('/telegram/boyakagame')
 async def hook(request:Request):
@@ -213,6 +213,7 @@ def persist(uid,ref,t,a,i):
             if isinstance(ref,str) and re.fullmatch('[0-9a-f]{20}',ref):
                 matches=match(ref,tx)
                 if matches and matches[0].id!=uid:values['parent']=ref
+        elapsed=max(0,t-s['t'])
         old_region=s.get('region',-1)
         previous=s.get('weekly',0) if s.get('week')==week_of(t) else 0
         if a=='batch':
@@ -238,7 +239,7 @@ def persist(uid,ref,t,a,i):
         delta=s['weekly']-(previous if old_region>=0 else 0)
         if s['region']>=0 and delta>0:
             tx.set(week.collection('teams').document(str(s['region'])),{'points':firestore.Increment(delta)},merge=True)
-        return dict(s=s,code=code,away=away,bot=NEW_BOT),parent
+        return dict(s=s,code=code,elapsed=elapsed,away=away,bot=NEW_BOT),parent
     out,parent=apply(client.transaction())
     if a=='boards':
         try:
@@ -258,7 +259,7 @@ def play(payload:dict):
     t=int(time.time())
     uid,ref=auth(payload.get('data'),t)
     a=payload.get('a')
-    allowed=('guide','car','contract','bundle','avatar','start','buy','buy5','buy10','buyMax','buyNext','up','man','gemUp','fundUp',
+    allowed=('night','guide','car','contract','bundle','avatar','start','buy','buy5','buy10','buyMax','buyNext','up','man','gemUp','fundUp',
              'task','daily','badge','rush','friends','invest','region','guess','combo','item','event','project','collect')
     if a=='batch':
         batch=payload.get('i')

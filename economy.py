@@ -11,8 +11,11 @@ MODES={'buy':1,'buy5':5,'buy10':10,'buyNext':0,'buyMax':10000}
 TIERS={'man':[3,24,150],'up':[5,15,45,135,405,900,1800,3600,7200],'gemUp':[2,5],'fundUp':[3,10]}
 VECTORS = ('l','man','up','bank','phase')
 
+HOURS = (1,2,3,4,6,8)
+FEES = (3,6,12,20,35)
+
 def fresh(t):
-    return dict(b=35,total=0,t=t,taps=0,day=-1,done=0,boost=0,refs=0,
+    return dict(night=0,b=35,total=0,t=t,taps=0,day=-1,done=0,boost=0,refs=0,
                 gems=0,medals=0,claimed=0,partners=0,record=0,days=0,
                 **{k:[0]*12 for k in VECTORS})
 
@@ -91,7 +94,8 @@ def step(s,t,a,i=None):
     before=s['b']
     start_total=s['total']
     elapsed=t-s['t']
-    d=min(7200,elapsed)
+    tier=s.setdefault('night',1)
+    d=min(HOURS[tier]*3600,elapsed)
     extra=max(0,min(d,s['until']-s['t']))
     s['t']=t
     levels=s['l']
@@ -128,6 +132,9 @@ def step(s,t,a,i=None):
             s['taps']+=cycles
     away=s['b']-before
     rate=sum(payout(s,j)//period(s,j) for j in range(12) if s['man'][j])
+    if a=='night' and type(i) is int and i==tier and tier<len(FEES) and s['gems']>=FEES[tier]:
+        s['gems']-=FEES[tier]
+        s['night']+=1
     if a=='guide':s['taught']=True
     if a=='car' and type(i) is int and 0<=i<6 and s['items']>>i&1:s['car']=i
     if s.get('deadline',0):

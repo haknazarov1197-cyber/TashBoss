@@ -20,7 +20,7 @@ def test_rules():
     step(s,52,'load')
     assert s['b']==5
     step(s,52+9000,'load')
-    assert s['b']==18005
+    assert s['b']==9005
     p=deepcopy(s)
     p.update(b=0,t=0,bank=[1]*12,partners=3)
     p['man'][0]=0
@@ -85,7 +85,7 @@ def test_api():
             assert c.post('/api',json=obj).json()['s']['l'][0]==1
             obj['i']['ops']=[['tap',None]]
             assert c.post('/api',json=obj).status_code==400
-            assert c.get('/health').json()['version']=='2.1'
+            assert c.get('/health').json()['version']=='2.2'
     print('API, CORS and repeat batches OK with mocked auth and storage')
 
 def test_new_features():
@@ -118,7 +118,30 @@ def test_new_features():
     assert s['days']==30 and s['gems']==57
     print('2.1 guide/garage/bundle/contract/calendar OK')
 
+def test_night():
+    s=fresh(0)
+    step(s,0,'buy',0)
+    s['man'][0]=1
+    assert step(s,36000,'load')==9000
+    assert step(s,36000,'load')==0
+    step(s,36000,'night',0)
+    assert s['night']==0
+    del s['night']
+    assert step(s,72000,'load')==18000 and s['night']==1
+    s['night']=0
+    s['gems']=76
+    for i,h in enumerate([2,3,4,6,8]):
+        t=s['t']
+        step(s,t,'night',i)
+        step(s,t,'night',i)
+        assert s['night']==i+1
+        assert step(s,t+36000,'load')==9000*h
+    step(s,s['t'],'night',5)
+    assert s['gems']==0
+    print('Offline limits, migration and duplicate purchases OK')
+
 if __name__=='__main__':
+    test_night()
     test_new_features()
     test_rules()
     test_api()
