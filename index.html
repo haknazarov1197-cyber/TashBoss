@@ -68,7 +68,7 @@ body{background:#0c1021}main{background:linear-gradient(#1e2950,#0c1229 62%);pad
 button{touch-action:manipulation}
 button:active:not(:disabled){transform:scale(.96);filter:brightness(1.2)}
 .plant{border-radius:18px;background:linear-gradient(120deg,#24365d,#192645);border:1px solid #364870;padding:10px;margin-top:9px}
-.plant.first{border-color:#edc463}
+.plant.first{color:#f5f8ff;border-color:#edc463;font-size:inherit}
 .plant.locked{background:#192541}
 .plant.locked .artbox{filter:saturate(.55)}
 .row{display:grid;grid-template-columns:19% minmax(0,1fr) 26%;align-items:center;gap:8px}
@@ -505,7 +505,7 @@ function metrics(){
  let key=[rank(s),uz,s.capital,s.sex].join('-')
  if($('who').dataset.rank!==key){$('who').innerHTML=portrait();$('who').dataset.rank=key}
  $('gems').textContent='◆ '+s.gems
- $('balance').textContent=short(s.b)+' BYK'
+ $('balance').textContent=short(s.b)
  $('grade').textContent=titleAt(rank(s))
  $('stats').textContent=L('Автодоход · +','Avtomatik · +')+short(rate(s))+L(' BYK/с',' BYK/s')
  if($('runTotal'))$('runTotal').textContent=short(s.run)

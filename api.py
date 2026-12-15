@@ -93,7 +93,7 @@ def connect_new():
         if not data.get('ok'):raise ValueError(method)
         return data['result']
     if not NEW_TOKEN or BASE!='https://'+HOST:return
-    for delay in (0,5,20):
+    for delay in (0,5,20,45):
         if delay:time.sleep(delay)
         try:
             if call('getMe')['username'].lower()!=NEW_BOT.lower():
@@ -108,9 +108,18 @@ def connect_new():
             call('setWebhook',url=url,secret_token=NEW_SECRET,allowed_updates=['message'])
             if call('getWebhookInfo')['url']!=url:raise ValueError('webhook')
             menu={'type':'web_app','text':'Play','web_app':{'url':PLAY}}
-            if not (call('getChatMenuButton').get('web_app',{}).get('url')==PLAY):
-                call('setChatMenuButton',menu_button=menu)
-                if not (call('getChatMenuButton').get('web_app',{}).get('url')==PLAY):raise ValueError('menu')
+            # Set the default menu before verifying. Telegram can return a cached
+            # menu for a short time after changing the Web App URL.
+            if not call('setChatMenuButton',menu_button=menu):
+                raise ValueError('menu')
+            for pause in (1,3,8):
+                time.sleep(pause)
+                current_menu=call('getChatMenuButton') or {}
+                actual=(current_menu.get('web_app') or {}).get('url','')
+                if actual.rstrip('/')==PLAY:break
+            else:
+                new_status='menu_mismatch'
+                continue
             new_status='configured'
             return
         except Exception:
