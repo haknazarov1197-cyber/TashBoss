@@ -1,19 +1,23 @@
-"""Server-side rules for BOYAKA 1.3."""
+"""Server-side rules for BOYAKA 2.0."""
 import re
 from math import ceil
 
 PRICES = [35,160,650,2700,12500,65000,280000,1250000,6200000,32000000,160000000,900000000]
-PROFIT = [1,4,14,52,220,1100,4500,21000,100000,510000,2600000,15000000]
-MODES = {'buy':1,'buy5':5,'buy10':10,'buyMax':20}
-TIERS={'man':(3,24),'up':(5,15,45,135,405)}
+PERIOD=[2,6,15,30,60,120,150,300,360,480,600,900]
+PAY=[5,14,42,145,620,2900,12000,51000,240000,1150000,5400000,27000000]
+MARKS=[25,50,100,200,300,400,500,1000,2000,5000,10000]
+MULT=[1,1,2,2,3,3,5,10,15,25,50]
+MODES={'buy':1,'buy5':5,'buy10':10,'buyNext':0,'buyMax':10000}
+TIERS={'man':[3,24,150],'up':[5,15,45,135,405,900,1800,3600,7200],'gemUp':[2,5],'fundUp':[3,10]}
 VECTORS = ('l','man','up','bank','phase')
 
 def fresh(t):
-    return dict(b=0,total=0,e=120,t=t,taps=0,day=-1,done=0,boost=0,refs=0,
+    return dict(b=35,total=0,t=t,taps=0,day=-1,done=0,boost=0,refs=0,
                 gems=0,medals=0,claimed=0,partners=0,record=0,days=0,
                 **{k:[0]*12 for k in VECTORS})
 
 def earn(s,n):
+    s['run']+=n
     s['total']+=n
     s['b']+=n
 
@@ -39,9 +43,37 @@ def trio(day):
         mask|=1<<pool.pop(day%len(pool))
     return mask
 
-def income(s,i):
-    base=s['l'][i]*PROFIT[i]*(1+s['partners'])
-    return ((base*(100+s.get('bonus',0))+99)//100)*(1<<s['man'][i])*(1+s['up'][i])
+def period(s,i):
+    n=s['l'][i]
+    return max(1,PERIOD[i]//(1<<((n>=25)+(n>=50)+(n>=200)+(s['man'][i]>=3))))
+
+def payout(s,i):
+    n=s['l'][i]
+    mult=MULT[sum(n>=x for x in MARKS)-1] if n>=25 else 1
+    # Below one second, extra speed becomes additional output.
+    speed=1<<((n>=25)+(n>=50)+(n>=200)+(s['man'][i]>=3))
+    extra=max(1,speed//PERIOD[i])
+    return (n*PAY[i]*mult*extra*(100+s['bonus'])*(50+s['capital'])*(4+s['up'][i]+2*s['gemUp'][i]+3*s['fundUp'][i])*(2 if s['man'][i]>=3 else 1)+19999)//20000
+
+def cumulative(s,i,n):
+    return (PRICES[i]*(30000*n+1000*n*(n-1)+3*n*(n-1)*(n-1)+[1350,650,320,130,60,30,18,12,9,6,4,3][i]*max(0,n-25)**3)*(9 if s['man'][i]>=2 else 10)+299999)//300000
+
+def quote(s,i,a):
+    n=s['l'][i]
+    base=cumulative(s,i,n)
+    goal=next((v for v in MARKS if v>n),10000)
+    end=min(10000,n+(MODES[a] or (goal-n if n else 1)))
+    if a=='buyMax':
+        lo=n
+        while lo<end:
+            m=(lo+end+1)//2
+            if cumulative(s,i,m)-base<=s['b']:lo=m
+            else:end=m-1
+        end=lo
+    return end-n,cumulative(s,i,end)-base
+
+def reward(s):
+    return int(5*(s['run']/1000000)**0.25) if s['run']>=1000000 and all(s['l'][:6]) else 0
 
 def event_index(s,t):
     count=sum(map(bool,s['l']))
@@ -60,22 +92,34 @@ def step(s,t,a,i=None):
     d=min(7200,elapsed)
     extra=max(0,min(d,s['until']-s['t']))
     s['t']=t
-    s['e']=min(120,s['e']+elapsed*2)
     levels=s['l']
+    if 'capital' not in s:
+        s.update(capital=50*s['partners'],points=0,run=0,active=0,
+                 gemUp=[0]*12,fundUp=[0]*12)
+        # Pay unfinished legacy cycles once and keep existing firms automated.
+        s['b']+=sum(s['bank'])
+        s['bank']=[0]*12
+        s['phase']=[0]*12
+        for j,n in enumerate(levels):
+            if n:s['man'][j]=max(1,s['man'][j])
+        if not levels[0]:s['b']=max(35,s['b'])
+        s.pop('e',None)
+        s.pop('boost',None)
     for j,v in enumerate(levels):
-        if not v:continue
-        period=(4+2*(j%4))//(2 if s['man'][j] else 1)
-        cycles,left=divmod(s['phase'][j]+d,period)
+        if not v or not (s['man'][j] or s['active']>>j&1):continue
+        length=period(s,j)
+        phase=s['phase'][j]
+        cycles,left=divmod(phase+d,length)
+        if not s['man'][j] and cycles:
+            cycles,left=1,0
+            s['active']&=~(1<<j)
+        boosted=min(cycles,(phase+extra)//length) if s['hot']==j and extra else 0
         s['phase'][j]=left
-        boosted=extra if s['hot']==j else 0
-        base=income(s,j)
-        s['bank'][j]+=(d+9*boosted)*base
         if cycles:
-            remain=(left+9*max(0,boosted-(d-left)))*base
-            earn(s,s['bank'][j]-remain)
-            s['bank'][j]=remain
+            earn(s,(cycles+9*boosted)*payout(s,j))
+            s['taps']+=cycles
     away=s['b']-before
-    rate=sum(income(s,j) for j in range(12))
+    rate=sum(payout(s,j)//period(s,j) for j in range(12) if s['man'][j])
     if a=='avatar' and isinstance(i,dict):
         sex,name=i.get('sex'),i.get('name','')
         if type(sex) is int and sex in (0,1) and isinstance(name,str) and re.fullmatch(r"[A-Za-zА-Яа-яЁёҚқҒғЎўҲҳ0-9 ’‘'-]{0,18}",name):
@@ -97,34 +141,26 @@ def step(s,t,a,i=None):
         principal,_,profit=PLANS[s['plan']]
         s.update(plan=-1,end=0,b=s['b']+principal)
         earn(s,profit)
-    if a=='tap' and s['e']>0:
-        if s.get('second')!=t: s.update(second=t,clicks=0)
-        if s['clicks']<12:
-            s['clicks']+=1
-            s['e']-=1
-            s['taps']+=1
-            earn(s,(1+sum(levels))*(1+s['partners']))
-    # Slot 0..11 is the original purchase. Including the tier prevents double taps buying the next slot.
     if a in TIERS and type(i) is int and 0<=i<12*len(TIERS[a]):
         tier,j=divmod(i,12)
-        cost=PRICES[j]*TIERS[a][tier]
-        if levels[j] and s[a][j]==tier and s['b']>=cost:
-            s['b']-=cost
+        wallet={'gemUp':'gems','fundUp':'points'}.get(a,'b')
+        cost=TIERS[a][tier]*(PRICES[j] if wallet=='b' else 1)
+        if levels[j] and s[a][j]==tier and s[wallet]>=cost:
+            old=period(s,j)
+            s[wallet]-=cost
             s[a][j]+=1
+            s['phase'][j]=s['phase'][j]*period(s,j)//old
             s['raised']|=1<<j
-            if a=='man' and tier==0:s['phase'][j]//=2
     if type(i) is int and 0<=i<12:
+        if a=='start' and levels[i] and not s['man'][i]:s['active']|=1<<i
         if a in MODES and (levels[i] or all(levels[:i])):
-            price=count=0
-            for j in range(levels[i],min(20,levels[i]+MODES[a])):
-                nxt=ceil(PRICES[i]*1.65**j)
-                if a=='buyMax' and price+nxt>s['b']: break
-                price+=nxt
-                count+=1
-            if price<=s['b']:
+            count,price=quote(s,i,a)
+            if count and price<=s['b']:
+                old=period(s,i)
                 s['b']-=price
                 levels[i]+=count
-                if count:s['raised']|=1<<i
+                s['phase'][i]=s['phase'][i]*period(s,i)//old
+                s['raised']|=1<<i
         if a=='task' and i<3 and (s['taps']>=25,levels[0]>0,rate>=10)[i] and not s['done']&(1<<i):
             s['done']|=1<<i
             earn(s,[30,50,250][i])
@@ -146,15 +182,18 @@ def step(s,t,a,i=None):
     if a=='rush' and s['gems']>=3 and rate:
         s['gems']-=3
         earn(s,300*rate)
-    if a=='invest' and type(i) is int and i==s['partners'] and i<5 and all(levels[:6+i]):
-        s.update(hot=-1,until=0,b=35,e=120,partners=i+1,**{k:[0]*12 for k in VECTORS})
-    if a=='boost' and t>=s['boost'] and s['e']<=60:
-        s.update(e=s['e']+60,boost=t+60)
+    if a=='invest' and type(i) is int and i==s['partners'] and reward(s):
+        gain=reward(s)
+        s.update(hot=-1,until=0,b=35,partners=i+1,capital=s['capital']+gain,
+                 points=s['points']+gain,active=0,run=0,raised=0,**{k:[0]*12 for k in VECTORS})
+        levels=s['l']
     for j,n in enumerate(levels):
-        if n>=20:s['raised']|=1<<j
+        if n>=10000:s['raised']|=1<<j
     if a=='combo' and s['solved'] and not s['won'] and (s['raised']&s['solved'])==s['solved']:
         earn(s,max(500,rate*600))
         s['gems']+=5
         s['won']=1
     s['weekly']+=s['total']-start_total
+    for key in ('b','total','weekly','run','taps'):
+        if s[key]>9007199254740991:s[key]=float(s[key])
     return away

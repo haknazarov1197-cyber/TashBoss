@@ -67,6 +67,45 @@ body{background:#0c1021}main{background:linear-gradient(#1e2950,#0c1229 62%);pad
 .asset button{max-width:38%;overflow-wrap:anywhere}
 button{touch-action:manipulation}
 button:active:not(:disabled){transform:scale(.96);filter:brightness(1.2)}
+.plant{border-radius:18px;background:linear-gradient(120deg,#24365d,#192645);border:1px solid #364870;padding:10px;margin-top:9px}
+.plant.first{border-color:#edc463}
+.plant.locked{background:#192541}
+.plant.locked .artbox{filter:saturate(.55)}
+.row{display:grid;grid-template-columns:19% minmax(0,1fr) 26%;align-items:center;gap:8px}
+.about strong{font-size:clamp(13px,3.7vw,17px)}
+.about small,.goal span{font-size:clamp(10px,2.6vw,12px);display:block;margin-top:3px}
+.goal{background:none;color:#ffdc85;width:100%;text-align:left;padding:0 0 4px}
+.goal .track{height:5px;margin-top:5px}
+.goal .track div{background:#ffd05e}
+.produce{background:#314775;width:100%;padding:8px 0;position:relative;overflow:hidden;margin-top:6px;border-radius:9px;font-size:12px;color:#fff}
+.produce:disabled{opacity:1;color:#edfffa;background:#0f203b}
+.produce i{position:absolute;background:#117262;left:0;top:0;bottom:0;transition:width .18s linear}
+.produce span{position:relative}
+.purchase{font-size:11px;padding:10px 1px;overflow-wrap:anywhere}
+.purchase b{display:block;font-size:13px;margin-top:3px}
+.plant .purchase:disabled,.expert button:disabled{background:#35496d;opacity:1;color:#c2cee4;box-shadow:none}
+.guide{display:block;margin:10px 2px 12px;line-height:1.4}
+.expert aside{width:14%;flex:none}
+.expert b{font-size:14px}
+.expert button{max-width:32%;padding:10px 8px}
+.levels{width:min(90vw,390px);max-height:85vh;padding:17px;border:1px solid #536796;border-radius:18px;color:white;background:#162443}
+.levels::backdrop{background:#050c20d9}
+.levels small{margin:12px 0;display:block}
+.capital strong{font-size:32px;color:#ffd365}
+.capital p{line-height:1.45;color:#c4d1f5;font-size:14px}
+#intro .brand small{display:block;max-width:295px;margin:auto}
+nav button{min-width:0;font-size:clamp(8px,2.32vw,11px);overflow-wrap:anywhere}
+#balance{font-size:clamp(22px,6.5vw,32px)}
+#stats{color:#86e4c8}
+#who{cursor:pointer}
+@media(prefers-reduced-motion:reduce){.produce i{transition:none}}
+
+@keyframes cycleFill{from{width:0}to{width:100%}}
+@media(prefers-reduced-motion:reduce){.produce i{animation:none!important}}
+#toast{pointer-events:none}
+#hero{max-height:92vh;overflow:auto}
+#mode{white-space:nowrap}
+
 </style>
 <div id="intro" role="status"><div class="city"></div><div class="brand"><div class="art"></div><h1>BOY<em>AKA</em></h1><small id="tag">От самсахоны до Tashkent City</small><div class="loader"></div></div></div>
 <div hidden id="toast" role="status"></div><main><header><div id="who" style="display:contents"></div><button id="gems" onclick="visit(3)"></button><span id="mode"></span><button id="lang"></button></header>
@@ -76,7 +115,7 @@ button:active:not(:disabled){transform:scale(.96);filter:brightness(1.2)}
 if(location.protocol==='https:'||location.hostname==='localhost')document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>')
 </script><script>
 const prices=[35,160,650,2700,12500,65000,280000,1250000,6200000,32000000,160000000,900000000],profits=[1,4,14,52,220,1100,4500,21000,100000,510000,2600000,15000000];
-function fresh(t){return {b:0,total:0,e:120,t,l:prices.map(()=>0),taps:0,day:-1,done:0,boost:0,refs:0}}
+function fresh(t){return {b:35,total:0,t,l:prices.map(()=>0),taps:0,day:-1,done:0,boost:0,refs:0}}
 const gifts=[40,75,150,250,500,750,1500]
 const today=t=>Math.floor((t+18000)/86400)
 const limits=[0,1e4,1e5,1e6,1e7,1e8,1e9,1e11],ranks=['Oddiy bola','Savdogar','Tadbirkor','Biznesmen','Millioner','Magnat','Milliarder','BOY AKA']
@@ -98,39 +137,55 @@ function expand(s){
  for(let k of ['gems','medals','claimed','partners','record','days'])s[k]??=0
 for(let k of ["up","man","phase","bank"])s[k]??=prices.map(()=>0);while(s.l.length<prices.length)s.l.push(0)}
 function available(s,i){return s.l[i]>0||s.l.slice(0,i).every(v=>v>0)}
-function power(s){return (1+s.l.reduce((a,b)=>a+b,0))*(1+s.partners)}
 function ready(s){return [s.taps>=25,s.l[0]>0,rate(s)>=10]}
-function earn(s,n){s.b+=n;s.total+=n;s.weekly+=n}
+function earn(s,n){s.run+=n;s.b+=n;s.total+=n;s.weekly+=n}
 const valid=i=>Number.isInteger(i)&&i>=0&&i<prices.length
-const tiers={man:[3,24],up:[5,15,45,135,405]}
-function span(s,i){return (4+2*(i%4))/(s.man[i]?2:1)}
-function income(s,i){return Math.ceil(s.l[i]*profits[i]*(1+s.partners)*(100+s.bonus)/100)*(1<<s.man[i])*(1+s.up[i])}
-function actual(s,i){return income(s,i)*(s.hot===i&&s.until>s.t?10:1)}
-function currentRate(s){return prices.reduce((v,_,i)=>v+actual(s,i),0)}
-function rate(s){return prices.reduce((v,_,i)=>v+income(s,i),0)}
-function quote(s,i,mode){
- let count=0,price=0
- for(let j=s.l[i];j<20&&count<mode;j++){
- let n=Math.ceil(prices[i]*1.65**j)
- if(mode===20&&price+n>s.b&&count)break
- price+=n;count++
+const periods=[2,6,15,30,60,120,150,300,360,480,600,900],pay=[5,14,42,145,620,2900,12000,51000,240000,1150000,5400000,27000000]
+const marks=[25,50,100,200,300,400,500,1000,2000,5000,10000],mult=[1,1,2,2,3,3,5,10,15,25,50]
+const modes={buy:1,buy5:5,buy10:10,buyNext:0,buyMax:10000}
+const tiers={man:[3,24,150],up:[5,15,45,135,405,900,1800,3600,7200],gemUp:[2,5],fundUp:[3,10]}
+const next=n=>marks.find(m=>m>n)||10000
+function speed(s,i){let n=s.l[i];return 1<<((n>=25)+(n>=50)+(n>=200)+(s.man[i]>=3))}
+function span(s,i){return Math.max(1,Math.floor(periods[i]/speed(s,i)))}
+function payout(s,i){
+ let n=s.l[i],factor=mult[marks.filter(m=>n>=m).length-1]||1
+ return Math.ceil(n*pay[i]*factor*Math.max(1,Math.floor(speed(s,i)/periods[i]))*(100+s.bonus)*(50+s.capital)*(4+s.up[i]+2*s.gemUp[i]+3*s.fundUp[i])*(s.man[i]>=3?2:1)/20000)
+}
+function rate(s){return prices.reduce((a,_,i)=>a+(s.man[i]?Math.floor(payout(s,i)/span(s,i)):0),0)}
+function cumulative(s,i,n){
+ return Math.ceil(prices[i]*(30000*n+1000*n*(n-1)+3*n*(n-1)*(n-1)+[1350,650,320,130,60,30,18,12,9,6,4,3][i]*Math.max(0,n-25)**3)*(s.man[i]>=2?9:10)/300000)
+}
+function quote(s,i,a){
+ let n=s.l[i],base=cumulative(s,i,n),end=Math.min(10000,n+(modes[a]||(n?next(n)-n:1)))
+ if(a==='buyMax'){
+  let lo=n
+  while(lo<end){let m=Math.ceil((lo+end)/2);if(cumulative(s,i,m)-base<=s.b)lo=m;else end=m-1}
+  end=lo
  }
- return {price,count}
+ return {count:end-n,price:cumulative(s,i,end)-base}
+}
+function reward(s){return s.run>=1e6&&s.l.slice(0,6).every(Boolean)?Math.floor(5*(s.run/1e6)**.25):0}
+function migrate(s){
+ expand(s)
+ if(s.capital!=null)return
+ Object.assign(s,{capital:s.partners*50,points:0,run:0,active:0,gemUp:prices.map(()=>0),fundUp:prices.map(()=>0)})
+ s.b+=s.bank.reduce((a,b)=>a+b,0);s.phase.fill(0);s.bank.fill(0)
+ s.l.forEach((x,i)=>{if(x)s.man[i]=Math.max(1,s.man[i])})
+ if(!s.l[0])s.b=Math.max(35,s.b)
 }
 function sync(s,t){
- expand(s);t=Math.max(s.t,t);calendar(s,t)
- let d=Math.min(7200,t-s.t),extra=Math.max(0,Math.min(d,s.until-s.t))
- s.e=Math.min(120,s.e+(t-s.t)*2);s.t=t
- for(let i=0;i<12;i++)if(s.l[i]){
- let elapsed=s.phase[i]+d,period=span(s,i),boosted=s.hot===i?extra:0
- s.bank[i]+=(d+9*boosted)*income(s,i)
- if(elapsed>=period){
- let rest=elapsed%period,keep=(rest+9*Math.max(0,boosted-(d-rest)))*income(s,i)
- earn(s,s.bank[i]-keep);s.bank[i]=keep
- }
- s.phase[i]=elapsed%period
- }
+ migrate(s);t=Math.max(t,s.t);calendar(s,t)
+ let d=Math.min(7200,t-s.t),extra=Math.max(0,Math.min(d,s.until-s.t));s.t=t
+ s.l.forEach((n,i)=>{
+  if(!n||!(s.man[i]||s.active>>i&1))return
+  let p=span(s,i),f=s.phase[i],cycles=Math.floor((f+d)/p)
+  s.phase[i]=(f+d)%p
+  if(!s.man[i]&&cycles){cycles=1;s.phase[i]=0;s.active&=~(1<<i)}
+  let boosted=s.hot===i&&extra?Math.min(cycles,Math.floor((f+extra)/p)):0
+  if(cycles){earn(s,(cycles+9*boosted)*payout(s,i));s.taps+=cycles}
+ })
 }
+
 function eligible(s,i){
  return s.l.filter(Boolean).length>=requiredFirms[i]&&s.l.reduce((x,y)=>x+y,0)>=requiredLevels[i]&&(previousItem[i]<0||!!(s.items>>previousItem[i]&1))
 }
@@ -143,21 +198,21 @@ function act(s,t,a,i){
  if(a==='event'&&i>=0&&i===eventIndex(s,t)&&s.slot!==Math.floor(t/900)&&t>=s.until)Object.assign(s,{hot:i,until:t+60,slot:Math.floor(t/900)})
  if(a==='guess'&&i>0&&i<4096&&bits(i)===3&&!s.solved){s.hint=bits(i&trio(today(t)));if(s.hint===3)s.solved=i}
  if(a==='region'&&i>=0&&i<14&&s.region===-1)s.region=i
- if(a==='tap'&&s.e>0){s.e--;s.taps++;earn(s,power(s))}
  if(valid(i)){
- const mode=({buy:1,buy5:5,buy10:10,buyMax:20})[a]
- if(typeof mode==='number'&&available(s,i)){
- let q=quote(s,i,mode)
- if(q.count&&s.b>=q.price){s.b-=q.price;s.l[i]+=q.count;s.raised|=1<<i}
- }
- }
- if((a==='man'||a==='up')&&Number.isInteger(i)&&i>=0&&i<12*tiers[a].length){
-  const k=Math.floor(i/12),j=i%12,p=prices[j]*tiers[a][k]
-  if(s.l[j]&&s[a][j]===k&&s.b>=p){
-   s.b-=p;s[a][j]++;s.raised|=1<<j
-   if(a==='man'&&!k)s.phase[j]=Math.floor(s.phase[j]/2)
+  if(a==='start'&&s.l[i]&&!s.man[i])s.active|=1<<i
+  if(a in modes&&available(s,i)){
+   let q=quote(s,i,a),p=span(s,i)
+   if(q.count&&s.b>=q.price){s.b-=q.price;s.l[i]+=q.count;s.phase[i]=Math.floor(s.phase[i]*span(s,i)/p);s.raised|=1<<i}
   }
  }
+ if(a in tiers&&Number.isInteger(i)&&i>=0&&i<12*tiers[a].length){
+  const k=Math.floor(i/12),j=i%12,w=wallet(a),cost=costOf(a,i),old=span(s,j)
+  if(s.l[j]&&s[a][j]===k&&s[w]>=cost){
+   s[w]-=cost;s[a][j]++;s.raised|=1<<j
+   s.phase[j]=Math.floor(s.phase[j]*span(s,j)/old)
+  }
+ }
+
  if(a==='task'&&Number.isInteger(i)&&ready(s)[i]&&!(s.done&(1<<i))){s.done|=1<<i;earn(s,[30,50,250][i])}
  if(a==='daily'&&s.day<today(t)){
   let j=s.days%7;s.day=today(t);s.days++;earn(s,gifts[j]);s.gems+=j===6?5:1
@@ -166,53 +221,51 @@ function act(s,t,a,i){
  if(a==='badge'&&Number.isInteger(i)&&i>=0&&i<6&&(s.record>>i&1)&&!(s.medals>>i&1)){s.medals|=1<<i;s.gems+=3}
  if(a==='friends'&&s.refs>s.claimed){s.gems+=2*(s.refs-s.claimed);s.claimed=s.refs}
  if(a==='rush'&&s.gems>=3&&rate(s)>0){s.gems-=3;earn(s,rate(s)*300)}
- if(a==='invest'&&i===s.partners&&i<5&&s.l.slice(0,6+i).every(Boolean)){
+ if(a==='invest'&&i===s.partners&&reward(s)){
+  let gain=reward(s)
   for(let k of ['l','up','man','phase','bank'])s[k].fill(0)
-  s.hot=-1;s.until=0;s.b=35;s.e=120;s.partners++
+  Object.assign(s,{hot:-1,until:0,b:35,partners:i+1,capital:s.capital+gain,points:s.points+gain,active:0,run:0,raised:0})
  }
- s.l.forEach((v,j)=>{if(v>=20)s.raised|=1<<j})
+
+ s.l.forEach((v,j)=>{if(v>=10000)s.raised|=1<<j})
  if(a==='combo'&&s.solved&&!s.won&&(s.raised&s.solved)===s.solved){earn(s,Math.max(500,rate(s)*600));s.gems+=5;s.won=1}
- if(a==='boost'&&t>=s.boost&&s.e<=60){s.e+=60;s.boost=t+60}
 }
 if(typeof module!=='undefined')module.exports={fresh,act,sync}
-const $=id=>document.getElementById(id),tg=window.Telegram?.WebApp,live=!!tg?.initData,now=()=>Math.floor(Date.now()/1000)
+let offset=0
+const $=id=>document.getElementById(id),tg=window.Telegram?.WebApp,live=!!tg?.initData,now=()=>Math.floor(Date.now()/1000)+offset
 let s=fresh(now()),page=1,uz=false,code='',leaders=[],bot='',busy=false,online=!live
 const L=(a,b)=>uz?b:a,F=n=>n.toLocaleString('ru-RU')
 try{uz=localStorage.tbLang==='uz';if(!live)s=JSON.parse(localStorage.tbDemo||'null')||s}catch{}
-expand(s);tg?.ready();tg?.expand()
-const titles=()=>L(['Бизнес','Тапы','Друзья','Задания','Рейтинг','Профиль'],['Biznes','Bosish','Do‘stlar','Vazifalar','Reyting','Profil'])
+migrate(s);tg?.ready();tg?.expand()
+
+const titles=()=>L(['Бизнес','Улучшения','Менеджеры','Инвесторы','Задания','Друзья'],['Biznes','Yangilash','Menejerlar','Investorlar','Vazifalar','Do‘stlar'])
+const tabPages=[1,6,7,8,3,2]
 const names=()=>L(['Самсахона','Автомойка','Чайхана','Плов-центр','Автосалон','Бизнес-центр','Супермаркет','Отель','Логистика','Торговый центр','Авиакомпания','Tashkent City'],['Somsoxona','Avtoyuvish','Choyxona','Osh markazi','Avtosalon','Biznes markazi','Supermarket','Mehmonxona','Logistika','Savdo markazi','Aviakompaniya','Tashkent City'])
 const icons=['🥟','💧','🫖','🍚','🚙','🏢','🛒','🏨','🚚','🏬','✈️','🌇'],paths=['M3 10L12 3 21 10V21H15V14H9V21H3Z','M3 7H21V20H3ZM8 7V4H16V7M3 12H21','M3 5L9 3 15 6 21 4V19L15 21 9 18 3 20ZM9 3V18M15 6V21','M5 3H19V21H5ZM8 11L11 14 16 8','M4 20V13H9V20ZM10 20V4H15V20ZM16 20V9H21V20Z']
 paths.push('M3 20H21M5 17V12M11 17V10M17 17V6M3 9L10 5 14 7 21 2')
 function skyline(){
 let b='';for(let i=0;i<21;i++){let h=25+((i*73)%87),x=i*22;b+='<rect x="'+x+'" y="'+(210-h)+'" width="20" height="'+h+'" fill="'+(i%2?'#16473f':'#21554c')+'"/>';for(let j=1;j<h/12;j++)b+='<path d="M'+(x+4)+' '+(210-j*11)+'h12" stroke="'+(j%4?'#397368':'#ffcd7b')+'" stroke-dasharray="4 3" stroke-width="3"/>'}
 return '<svg viewBox="0 0 460 230"><path fill="#25574f" d="M0 123L48 86 66 92 99 66 128 92 240 117 368 83 417 50 460 90V220H0Z"/>'+b+'<g stroke="#afc8ac" fill="none"><path d="M36 196L75 90 110 196M75 194V27L78 14 79 90" stroke-width="3"/><path d="M56 165L75 107 92 165M55 146H95M61 128H88"/></g><path fill="#ffd17d" d="M58 86H94L85 98H66ZM65 79H87V84H65ZM75 4H78V24H75Z"/><path fill="#103831" d="M338 210V147Q363 99 388 147V210M397 210V116L406 92 415 116V210Z"/><path d="M0 208H460" stroke="#77dcb0"/><path d="M0 216H460" stroke="#4f8476" stroke-dasharray="14 6"/></svg>'}
-function metrics(){
-if($('who').dataset.rank!==rank(s)+'-'+uz+'-'+s.partners+'-'+s.sex){$('who').innerHTML=portrait();$('who').dataset.rank=rank(s)+'-'+uz+'-'+s.partners+'-'+s.sex}
-$('gems').textContent='◆ '+s.gems
-
-$('balance').textContent=short(s.b);$('grade').textContent=titleAt(rank(s))
-$('stats').textContent='+'+power(s)+L(' за тап',' har bosishda')+'   ·   +'+short(currentRate(s))+L(' BYK/сек',' BYK/soniya')
-if($('energy')){$('energy').textContent='⚡ '+s.e+' / 120';$('fill').style.width=s.e/1.2+'%';$('boost').disabled=s.e>60||s.boost>now();$('boost').textContent=s.boost>now()?(s.boost-now())+' s':'+60 ⚡'}
-if($('cash')){$('cash').textContent=short(s.b)+' BYK';$('tapPower').textContent='+'+short(currentRate(s))+L(' BYK/с',' BYK/s')+' · ⚡ '+s.e+' / 120';$('quick').disabled=s.e<1||!online}
-refreshRows();updates()}
 function art(i){return `<div class="art" style="background-position:${(i%4)*100/3}% ${Math.floor(i/4)*100/3}%"></div>`}
 function portrait(){
  let r=rank(s)
- return artRank(r,true)+'<div class="identity"><strong>BOY<em>AKA</em></strong><small>'+titleAt(r)+' · ×'+(1+s.partners)+'</small></div>'
+ return artRank(r,true)+'<div class="identity"><strong>BOY<em>AKA</em></strong><small>'+titleAt(r)+' · ×'+(1+s.capital/50).toFixed(2)+'</small></div>'
 }
-const tabPages=[1,0,2,3,4,5]
-paths[1]='M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M8 8H16M12 8V16'
 paths[2]='M2 20V18Q2 13 9 13T16 18V20M9 4A3.5 3.5 0 1 0 9.01 4M16 4Q22 7 16 11M18 14Q22 15 22 20'
-paths[5]='M12 3A4 4 0 1 0 12.01 3M4 21V19Q4 14 12 14T20 19V21Z'
+
+paths[0]='M3 7H21V20H3ZM8 7V4H16V7M3 12H21'
+paths[1]='M4 13L12 4L20 13H15V21H9V13Z'
+paths[5]=paths[2]
+paths[2]='M4 4H20V20H4ZM8 4L12 9L16 4M12 9L10 16L12 18L14 16Z'
+paths[3]='M3 9L8 3H16L21 9L12 21ZM3 9H21M8 3L12 21L16 3'
+paths[4]='M4 3H20V21H4ZM7 12L11 16L17 8'
 function visit(n){
- if(n===1)sub=0
+
  if(n===5)prefs=0
  viewed=null;page=n;render();scrollTo(0,0)
  if(live&&(page===2||page===4)&&online)go('boards',page===2?1:0)
 }
 $('who').onclick=()=>visit(5)
-
 const towns=()=>L('Ташкент|Ташкентская область|Андижан|Бухара|Джизак|Кашкадарья|Навои|Наманган|Самарканд|Сурхандарья|Сырдарья|Фергана|Хорезм|Каракалпакстан','Toshkent shahri|Toshkent viloyati|Andijon|Buxoro|Jizzax|Qashqadaryo|Navoiy|Namangan|Samarqand|Surxondaryo|Sirdaryo|Farg‘ona|Xorazm|Qoraqalpog‘iston').split('|')
 const goods=()=>L('Damas|Nexia|Cobalt|Malibu|BMW|Lamborghini|Квартира|Коттедж|Особняк|Вилла|Часы|Золотое кольцо|Личный самолёт|Яхта','Damas|Nexia|Cobalt|Malibu|BMW|Lamborghini|Kvartira|Kottej|Qasr|Villa|Soat|Oltin uzuk|Shaxsiy samolyot|Yaxta').split('|')
 const symbols=['🚐','🚙','🚗','🚘','🏎️','🏁','🏢','🏡','🏛️','🏝️','⌚','💍','🛩️','🛥️']
@@ -284,7 +337,7 @@ function editHero(){
 
 function profile(){
  let h=tabs(L(['Профиль','Магазин','Проекты'],['Profil','Do‘kon','Loyihalar']),prefs,'prefs')
- if(!prefs)return h+passport(self(),true)+`<button class="wide" onclick="editHero()">${L("Изменить персонажа","Qahramonni o‘zgartirish")}</button><div class="line settings"><button onclick="toggleSound()">${L('Звук','Ovoz')} · ${sound?L('Вкл','Yoqilgan'):L('Выкл','O‘chiq')}</button><button onclick="prefs=1;render()">+${s.bonus}% · ${L('Магазин','Do‘kon')} →</button></div>`+inventory(s)+`<h2>${L('Карьера','Karyera')}</h2>${ranks.map((v,j)=>`<div class="tier ${rank(s)===j?'here':''}">${artRank(j,true)}<b>${titleAt(j)}</b><small>${short(limits[j])} BYK ${j<=rank(s)?'✓':''}</small></div>`).join('')}`
+ if(!prefs)return h+`<div class="line settings"><button onclick="visit(4)">${L('Рейтинг','Reyting')} →</button><button onclick="visit(8)">♦ ${s.points}</button></div>`+passport(self(),true)+`<button class="wide" onclick="editHero()">${L("Изменить персонажа","Qahramonni o‘zgartirish")}</button><div class="line settings"><button onclick="toggleSound()">${L('Звук','Ovoz')} · ${sound?L('Вкл','Yoqilgan'):L('Выкл','O‘chiq')}</button><button onclick="prefs=1;render()">+${s.bonus}% · ${L('Магазин','Do‘kon')} →</button></div>`+inventory(s)+`<h2>${L('Карьера','Karyera')}</h2>${ranks.map((v,j)=>`<div class="tier ${rank(s)===j?'here':''}">${artRank(j,true)}<b>${titleAt(j)}</b><small>${short(limits[j])} BYK ${j<=rank(s)?'✓':''}</small></div>`).join('')}`
  if(prefs===1)return h+`<div class="overview tools"><b>${L('Доход бизнесов','Biznes daromadi')} +${s.bonus}%</b><small>${L('Бонусы складываются и остаются после перезапуска. Доход округляется вверх до целого BYK.','Bonuslar qo‘shiladi va qayta boshlaganda saqlanadi. Daromad yuqoriga yaxlitlanadi.')}</small></div>`+goods().map((n,i)=>{
  let has=s.items>>i&1,ok=eligible(s,i),pre=previousItem[i]
  let goals=[[L('Бизнесы','Bizneslar'),s.l.filter(Boolean).length,requiredFirms[i]],[L('Сумма уровней','Jami daraja'),s.l.reduce((x,y)=>x+y,0),requiredLevels[i]]]
@@ -293,7 +346,7 @@ function profile(){
  return ([0,6,10,12].includes(i)?`<h2>${L({0:'Гараж',6:'Недвижимость',10:'Аксессуары',12:'Самолёт и яхта'},{0:'Garaj',6:'Ko‘chmas mulk',10:'Aksessuarlar',12:'Samolyot va yaxta'})[i]}</h2>`:'')+`<div class="card asset"><span>${symbols[i]}</span><div><b>${n}</b><small>+${bonuses[i]}%</small>${has?"":details}</div><button class="gold" data-cost="${items[i]}" ${has||!ok?'disabled data-owned':''} onclick="go('item',${i})">${has?'✓':(ok?'':'🔒 ')+short(items[i])+' BYK'}</button></div>`
  }).join('')
  let n=s.plan
- return h+`<div class="overview"><b>${L('Игровые инвестиции','O‘yin investitsiyalari')}</b><small>${L('Один проект за раз. По таймеру забери вложенные BYK и прибыль.','Bir vaqtda bitta loyiha. Vaqt tugagach BYK va foydani oling.')}</small></div>`+plans.map(([p,d,g],i)=>`<div class="card"><div><b>${projects()[i]}</b><small>${d/60} ${L('мин','daq')} · ${short(p)} → ${short(p+g)} BYK</small></div>${n===i?`<button class="gold" id="collect" onclick="go('collect')"></button>`:`<button ${n>=0?'disabled data-owned':''} data-cost="${p}" onclick="go('project',${i})">${L('Вложить','Kiritish')}</button>`}</div>`).join('')+investor()
+ return h+`<div class="overview"><b>${L('Игровые инвестиции','O‘yin investitsiyalari')}</b><small>${L('Один проект за раз. По таймеру забери вложенные BYK и прибыль.','Bir vaqtda bitta loyiha. Vaqt tugagach BYK va foydani oling.')}</small></div>`+plans.map(([p,d,g],i)=>`<div class="card"><div><b>${projects()[i]}</b><small>${d/60} ${L('мин','daq')} · ${short(p)} → ${short(p+g)} BYK</small></div>${n===i?`<button class="gold" id="collect" onclick="go('collect')"></button>`:`<button ${n>=0?'disabled data-owned':''} data-cost="${p}" onclick="go('project',${i})">${L('Вложить','Kiritish')}</button>`}</div>`).join('')
 }
 function timeText(sec){return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 function offer(){
@@ -324,10 +377,10 @@ function table(arr,weekly=false){
  return arr.map((v,i)=>`<button class="tier ${v.code===code?'here':''}" onclick="viewed=shown[${i}];render();scrollTo(0,0)"><b>${i+1}</b>${artRank(rank({total:v.score}),true,v.sex||0)}<div>${v.code===code?L('Ты','Siz'):safeName(v.name)||'#'+v.code.slice(0,6)}<small>${titleAt(rank({total:v.score}),v.sex||0)}</small></div><strong>${short(weekly?v.points:v.score)} ›</strong></button>`).join('')
 }
 function social(){
- if(viewed)return `<button onclick="viewed=null;render()">← ${titles()[page]}</button>`+passport(viewed)+inventory(viewed)
+ if(viewed)return `<button onclick="viewed=null;render()">← ${L('Назад','Orqaga')}</button>`+passport(viewed)+inventory(viewed)
  const demo=L('Реальные участники и приглашения доступны в Telegram.','Ishtirokchilar va takliflar Telegramda mavjud.')
  const retry=`<button onclick="go('boards',page===2?1:0)">↻ ${L('Обновить','Yangilash')}</button>`
- if(page===2)return `<div class="overview"><b>${L('Друзья','Do‘stlar')} · ${s.refs}</b><small>${L('Пригласи нового игрока. После 25 нажатий и открытия самсахоны каждый получит 2 ◆. Другу нужно нажать кнопку в сообщении бота.','Yangi o‘yinchini taklif qiling. U bot xabaridagi tugmani bosib, 25 marta tangani bossa va somsoxona ochsa, ikkalangiz ham 2 ◆ olasiz.')}</small>
+ if(page===2)return `<div class="overview"><b>${L('Друзья','Do‘stlar')} · ${s.refs}</b><small>${L('Пригласи нового игрока. После 25 циклов производства и открытия самсахоны каждый получит 2 ◆. Другу нужно нажать кнопку в сообщении бота.','Yangi o‘yinchini taklif qiling. U bot xabaridagi tugmani bosib, 25 ta ishlab chiqarish davrini tugatsa va somsoxona ochsa, ikkalangiz ham 2 ◆ olasiz.')}</small>
  ${live&&code?`<button class="gold wide" onclick="invite()">${L('Пригласить друга','Do‘stni taklif qilish')} ↗</button><small class="link">https://t.me/BoyakaGameBot?start=${code}</small>`:`<p>${demo}</p>`}</div>
  <div class="card"><b>${L('Награды','Mukofotlar')}</b><button onclick="go('friends')" ${s.refs<=s.claimed?'disabled':''}>+${2*(s.refs-s.claimed)} ◆</button></div>
  <h2>${L('Рейтинг друзей','Do‘stlar reytingi')}</h2><small>${L('Ты, пригласивший тебя игрок и до 50 лучших приглашённых с версии 1.0.','Siz, sizni taklif qilgan va 1.0 dan boshlab taklif etilgan 50 tagacha eng yaxshi o‘yinchi.')}</small>${table([self(),...(board.friends||[])].sort((a,b)=>b.score-a.score))}${live?retry:''}`
@@ -346,14 +399,14 @@ function updates(){
  if($('pRest'))$('pRest').textContent=short(Math.max(0,limits[rank(s)+1]-s.total))+' BYK'
  if($('pBar')){let r=rank(s);$('pBar').style.width=100*(s.total-limits[r])/(limits[r+1]-limits[r])+'%'}
  if($('order')){let html=offer();if($('order').dataset.offer!==html){$('order').innerHTML=html;$('order').dataset.offer=html}}
- for(let b of document.querySelectorAll('[data-cost]'))b.disabled=!online||b.hasAttribute('data-owned')||s.b<Number(b.dataset.cost)
+ for(let b of document.querySelectorAll('[data-cost]'))b.disabled=!online||b.hasAttribute('data-owned')||s[b.dataset.wallet||'b']<Number(b.dataset.cost)
  if($('collect')){let left=s.end-s.t;$('collect').disabled=left>0;$('collect').textContent=left>0?timeText(left):L('Забрать','Olish')}
 }
 
 
 function perks(){
  const j=s.days%7,taken=today(now())<=s.day,hits=s.l.filter(Boolean).length
- const list=L(['100 нажатий','Первый менеджер','Три бизнеса','Бизнес 10-го уровня','Миллион BYK за всё время','Все 12 бизнесов'],['100 marta bosish','Birinchi menejer','Uchta biznes','10-darajali biznes','Jami million BYK','12 ta biznes'])
+ const list=L(['100 циклов производства','Первый менеджер','Три бизнеса','Бизнес 10-го уровня','Миллион BYK за всё время','Все 12 бизнесов'],['100 ta ishlab chiqarish davri','Birinchi menejer','Uchta biznes','10-darajali biznes','Jami million BYK','12 ta biznes'])
  return `<div class="giftbox"><div class="line"><b>${L('Подарки недели','Haftalik sovg‘alar')}</b><span>◆ ${s.gems}</span></div>
  <div class="week">${gifts.map((n,i)=>`<div class="${i<(taken?j||7:j)?'got':i===j?'active':''}"><small>${i+1}</small>${i<(taken?j||7:j)?'✓':n}</div>`).join('')}</div>
  <button class="gold wide" onclick="go('daily')" ${taken?'disabled':''}>${taken?L('Следующий подарок завтра','Keyingi sovg‘a ertaga'):L('Забрать ','Olish ')+gifts[j]+' BYK + '+(j===6?5:1)+' ◆'}</button>
@@ -361,20 +414,6 @@ function perks(){
  <div class="card"><div><b>${L('Доход за 5 минут','5 daqiqalik daromad')}</b><small>+${short(rate(s)*300)} BYK</small></div><button onclick="go('rush')" ${rate(s)&&s.gems>=3?'':'disabled'}>−3 ◆</button></div>
  <h2>${L('Достижения','Yutuqlar')}</h2>${list.map((v,i)=>`<div class="card"><div>${v}</div><button onclick="go('badge',${i})" ${s.medals>>i&1||!(s.record>>i&1)?'disabled':''}>${s.medals>>i&1?'✓':'+3 ◆'}</button></div>`).join('')}`
 }
-function investor(){
- let k=s.partners,n=6+k,done=k>=5,count=s.l.slice(0,n).filter(Boolean).length
- return `<h2>${L('Инвесторы','Investorlar')}</h2><div class="giftbox"><div class="line"><b>${L('Постоянный множитель','Doimiy ko‘paytirgich')}</b><strong>×${k+1}</strong></div>
- <p>${L('Множитель действует на доход бизнесов и на каждое нажатие.','Ko‘paytirgich biznes daromadiga va har bir bosishga ta’sir qiladi.')}</p>
- ${done?'MAX':`<b>${L('Открой первые бизнесы','Dastlabki bizneslarni oching')} · ${count}/${n}</b><div class="bar"><div style="width:${100*count/n}%"></div></div>
- <button class="gold wide" onclick="confirmReset()" ${count<n?'disabled':''}>${L('Следующий этап','Keyingi bosqich')} · ×${k+2}</button>
- <small>${L('Перезапуск обнулит бизнесы, менеджеров, оборудование и накопления. Стартовый баланс — 35 BYK.','Qayta boshlash bizneslar, menejerlar, uskunalar va balansni tiklaydi. Boshlang‘ich balans 35 BYK.')}</small>`}</div>
- <p>${L('Всего заработано','Jami daromad')}: ${F(s.total)} BYK</p>`
-}
-function confirmReset(){
- const k=s.partners
- if(confirm(L('Начать заново с 35 BYK и множителем ×','35 BYK va ×')+(k+2)+L('? Баланс, бизнесы, менеджеры и оборудование будут сброшены. Кристаллы, карьера, достижения, подарки и друзья сохранятся.',' bilan qayta boshlaysizmi? Balans, bizneslar, menejerlar va uskunalar tiklanadi. Kristallar, karyera, yutuqlar, sovg‘alar va do‘stlar saqlanadi.')))go('invest',k)
-}
-let mode=1,sub=0
 function short(v){return v<1e6?F(v):new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(v)}
 
 const moreNames=()=>L('Рустам Лола Алишер Шахноза Фаррух Мадина Отабек Севара Акмал Лайло Бобур Нафиса','Rustam Lola Alisher Shahnoza Farrux Madina Otabek Sevara Akmal Laylo Bobur Nafisa').split(' ')
@@ -389,38 +428,6 @@ const moreGear=()=>L([
 'Yetkazib berish|Robot yuvish tizimi|Choy bog‘i|Ziyofat zali|Sinov yo‘lagi|Yerosti avtoturargohi|Bir soatda yetkazish|Tomdagi basseyn|Aqlli yo‘nalishlar|Butiklar galereyasi|Yangi yo‘nalishlar|Savdo galereyasi',
 'Somsoxonalar tarmog‘i|Avtoyuvish tarmog‘i|Tantanalar zali|Osh markazlari tarmog‘i|Dilerlar tarmog‘i|Yangi minora|Gipermarketlar tarmog‘i|Dam olish majmuasi|Xalqaro markaz|Yopiq akvapark|Yangi aviapark|BOYAKA minorasi'
 ]).map(line=>line.split('|'))
-let pickTier=-1
-function tierPicker(){
- const m=sub===1
- return `<div class="tierpick">${[L('Далее','Keyingi'),...(m?L(['Управляющие','Директора'],['Boshqaruvchilar','Direktorlar']):['I','II','III','IV','V'])].map((n,k)=>`<button aria-pressed="${pickTier===k-1}" onclick="pickTier=${k-1};render();scrollTo(0,0)">${n}</button>`).join('')}</div>`
-}
-function specialtyRows(m,arr,titles){
- const list=m?[titles,moreNames()]:[titles,...moreGear()]
- const count=list.length,total=arr.reduce((a,b)=>a+b,0)
- return `<section class="overview ${m?'':'tools'}"><div class="line"><b>${m?L('Команда','Jamoa'):L('Оснащение','Jihozlar')}</b><b>${total}/${count*12}</b></div>
- <div class="rail"><i style="width:${100*total/(count*12)}%"></i></div>
- <small>${m?L('Управляющий вдвое ускоряет выплаты. Директор удваивает их сумму.','Boshqaruvchi to‘lov vaqtini yarmiga qisqartiradi. Direktor to‘lovni ikki baravar oshiradi.'):L('Пять ступеней для каждого бизнеса. Каждая добавляет ещё одну базовую выплату.','Har biznes uchun besh bosqich. Har biri yana bitta asosiy to‘lov qo‘shadi.')}</small></section>
- ${!s.l[0]?'<button class="first" onclick="sub=0;render();scrollTo(0,0)">'+L('Сначала открой самсахону','Avval somsoxonani oching')+' · 35 BYK →</button>':''}`+prices.map((_,i)=>{
- const k=pickTier<0?Math.min(arr[i],count-1):pickTier,idx=k*12+i
- const unit=L(' с',' s'),period=4+i%4*2,base=Math.ceil(Math.max(1,s.l[i])*profits[i]*(1+s.partners)*(100+s.bonus)/100)*period
- const v=m?base*(1+s.up[i]):base*(s.man[i]===2?2:1)
- const effect=m&&!k?L('Цикл','Sikl')+' · '+period+unit+' → '+period/2+unit:short(v*(m?1:k+1))+' → '+short(v*(m?2:k+2))+' BYK'
- const done=arr[i]>k,ready=arr[i]===k&&s.l[i],kind=m?(k?L('Директор','Direktor'):L('Управляющий','Boshqaruvchi')):L('Ступень ','Bosqich ')+(k+1)
- return `<article class="special ${done?'hired':ready?'available':''}"><div class="figure">${m?face(idx):art(i)}</div>
- <div><small>${names()[i]} · ${arr[i]}/${count}</small><strong>${list[k][i]}</strong>
- <div class="job">${kind}</div>
- <div class="effect">${arr[i]<k?(m?L('Сначала найми управляющего','Avval boshqaruvchini yollang'):L('Сначала ступень ','Avval bosqich ')+k):effect}</div></div>
- <button data-buy="${idx}" onclick="purchase(${idx})"></button>
- <div class="meter" ${ready?'':'hidden'}><div id="bar${idx}"></div></div></article>`
- }).join('')
-}
-
-
-function extras(){
- const m=sub===1,arr=m?s.man:s.up
- const titles=m?L('Азиз Малика Тимур Дилноза Сардор Камила Бекзод Зарина Умид Сабина Жасур Нигина','Aziz Malika Temur Dilnoza Sardor Kamila Bekzod Zarina Umid Sabina Jasur Nigina').split(' '):L('Второй тандыр|Пенная арка|Чайная станция|Большой казан|Шоурум|Умные офисы|Кассы самообслуживания|Люкс с террасой|Сортировочная линия|Фуд-корт|Бизнес-класс|Панорамный ресторан','Ikkinchi tandir|Ko‘pik arkasi|Choy stansiyasi|Katta qozon|Shourum|Aqlli ofislar|Avtokassalar|Terasali lyuks|Saralash liniyasi|Fudkort|Biznes klass|Panoramali restoran').split('|')
- return specialtyRows(m,arr,titles)
-}
 function face(i){
  const suit=i>=12?['#6a2853','#165365','#67472e','#3e3969'][i%4]:'#182545'
  const color=i>=12?['#cd803b','#3b69b0','#af5271','#168373','#7060aa','#378692'][i%6]:['#249588','#9361bd','#4370bd','#c35e72','#b6753d','#386797'][i%6],hair=['#2e2030','#522b25','#182039'][i%3]
@@ -433,96 +440,238 @@ function face(i){
  ${(i>=12?i%3===0:i%3===2)?'<path d="M17 24h12v8H19ZM46 24H35v8h10ZM29 27h6" fill="none" stroke="#182440" stroke-width="2"/>':''}</svg>`
 }
 
-function shop(i){
- let owned=s.l[i]>0,locked=!available(s,i),kind=page===1?sub:0
- let label=kind===1?L('Менеджер','Menejer'):L('Оборудование','Uskuna')
- return `<article class="biz firm ${locked?'off':owned?'on':'open'}" id="firm${i}"><div class="badge">${art(i)}<span>${owned?'LV '+s.l[i]:'#'+(i+1)}</span></div><div class="desc"><strong>${names()[i]}</strong><small>${kind?label+' · ×2':owned?'+'+short(actual(s,i)*span(s,i))+' / '+span(s,i)+L(' сек',' s'):locked?L('После · ','Avval · ')+names()[i-1]:'+'+F(Math.ceil(profits[i]*(1+s.partners)*(100+s.bonus)/100))+L(' BYK/с',' BYK/s')}</small><div class="track"><div id="bar${i}"></div></div></div><button data-buy="${i}" onclick="purchase(${i})"></button></article>`
+let amount=0,staff=0,gear=0
+const wallets=['up','gemUp','fundUp']
+const wallet=a=>({gemUp:'gems',fundUp:'points'})[a]||'b'
+const costOf=(a,id)=>tiers[a][Math.floor(id/12)]*(wallet(a)==='b'?prices[id%12]:1)
+const auto=i=>!!s.man[i]
+const active=i=>auto(i)||!!(s.active>>i&1)
+const actions=['buy','buy10','buyNext','buyMax']
+function milestone(m){
+ return [25,50,200].includes(m)?L('Скорость ×2','Tezlik ×2'):L('Прибыль ×','Foyda ×')+mult[marks.indexOf(m)]
 }
-function purchase(i){go(page===1&&sub?sub===1?'man':'up':({1:'buy',5:'buy5',10:'buy10',20:'buyMax'})[mode],i)}
-function refreshRows(){
- document.querySelectorAll('[data-buy]').forEach(el=>{
- let idx=+el.dataset.buy,i=idx%12,tier=Math.floor(idx/12),owned=s.l[i]>0,k=page===1?sub:0
- let key=k===1?'man':'up',done=k?s[key][i]>tier:s.l[i]>=20
- let q=quote(s,i,mode),p=k?prices[i]*tiers[key][tier]:q.price,locked=k?!owned||s[key][i]<tier:!available(s,i)
- el.disabled=!online||locked||done||s.b<p
- let title=locked?L('Закрыто','Yopiq'):done?'✓':k===1?L('Нанять','Yollash'):k===2?L('Купить','Olish'):!owned&&q.count===1?L('Открыть','Ochish'):'+'+q.count+L(' ур.',' daraja')
- if(k&&done)title=k===1?L('✓ В штате','✓ Ishda'):L('✓ Готово','✓ Tayyor')
- el.innerHTML=title+(done?'':'<b>'+short(p)+'</b>')
- el.title=F(p)+' BYK'
- $('bar'+idx).style.width=(done&&k?100:!k&&owned?100*s.phase[i]/span(s,i):locked?0:Math.min(100,s.b*100/p))+'%'
- })
+function details(i){
+ let d=document.createElement('dialog')
+ d.className='levels'
+ d.innerHTML=`<div class="line"><b>${names()[i]}</b><button onclick="this.closest('dialog').close()">✕</button></div>
+ <small>${L('Множитель прибыли заменяет предыдущий. Когда цикл длится 1 с, ускорение увеличивает выпуск.','Yangi foyda koeffitsiyenti oldingisini almashtiradi. 1 soniyadan so‘ng tezlik mahsulot hajmini oshiradi.')}</small>
+ ${marks.map(m=>`<div class="tier ${m===next(s.l[i])?'here':''}"><b>${F(m)}</b><span>${milestone(m)} ${s.l[i]>=m?'✓':''}</span></div>`).join('')}`
+ document.body.append(d);d.onclose=()=>d.remove();d.showModal()
+}
+function business(name,i){
+ let n=s.l[i],locked=!available(s,i),goal=next(n)
+ return `<article class="plant ${locked?'locked':n?'':'first'}" id="firm${i}">
+ <div class="row"><div class="artbox">${art(i)}</div>
+ <div class="about"><strong>${name}</strong>
+ <small>${n?'+'+short(payout(s,i))+' BYK · '+timeText(span(s,i)):locked?L('После · ','Keyin · ')+names()[i-1]:L('Открой свой бизнес','Biznes oching')}</small>
+ ${n?`<button class="goal" onclick="details(${i})"><span>${n}/${goal} · ${n===10000?'MAX':milestone(goal)} ›</span>
+ <div class="track"><div style="width:${100*n/goal}%"></div></div></button>`:''}</div>
+ <button class="gold purchase" id="buy${i}" onclick="go(s.l[${i}]?actions[amount]:'buy',${i})"></button></div>
+ ${n?`<button class="produce" id="make${i}" onclick="go('start',${i})"><i></i><span></span></button>`:''}</article>`
 }
 function catalog(){
- const tabs=L(['Бизнесы','Менеджеры','Улучшения'],['Biznes','Menejerlar','Yangilash'])
- return `<div class="control"><div class="line"><div><b id="cash"></b><small id="tapPower"></small></div><button id="quick" onclick="tap()">+ ${power(s)} BYK</button></div>
- <div class="switch">${tabs.map((n,i)=>`<button class="${sub===i?'sel':''}" onclick="pickTier=-1;sub=${i};render();scrollTo(0,0)">${n}</button>`).join('')}</div>
- ${sub===0?`<div class="line amounts"><small>${L('Открыто','Ochiq')} ${s.l.filter(Boolean).length}/12</small>${[1,5,10,20].map(v=>`<button class="${v===mode?'sel':''}" onclick="mode=${v};render()">${v===20?'MAX':'×'+v}</button>`).join('')}</div>`:tierPicker()}</div>
- <div id="order"></div>`+(sub?extras():`<small class="expl">${L('Нажимай + BYK. Покупай бизнесы по порядку.','+ BYK ni bosing. Bizneslarni tartib bilan oching.')}</small>`+names().map((_,i)=>shop(i)).join(''))
+ return `<div class="line"><b>${L('Бизнесы','Bizneslar')} · ${s.l.filter(Boolean).length}/12</b>
+ <button onclick="visit(5)">${L('Профиль','Profil')} ›</button></div>
+ ${tabs(['×1','×10',L('До бонуса','Bonusgacha'),'MAX'],amount,'amount')}
+ <small class="guide">${L('Запускай производство вручную. Найми менеджера для автоматической работы.','Ishlab chiqarishni boshlang. Avtomatik ish uchun menejer yollang.')}</small>
+ <div id="order"></div>${names().map(business).join('')}`
 }
-function notify(i){
-let text=names()[i]+' · '+L('ур. ','daraja ')+s.l[i]
-if(s.l[i]===1&&i+1<prices.length&&!s.l[i+1])text=L('Теперь доступно · ','Endi ochiq · ')+names()[i+1]
-$('toast').textContent=text;$('toast').hidden=false;clearTimeout(window.tbTimer);window.tbTimer=setTimeout(()=>$('toast').hidden=true,2000)
-tg?.HapticFeedback?.notificationOccurred('success')
+function refreshRows(){
+ if(page!==1)return
+ names().forEach((_,i)=>{
+  let n=s.l[i],el=$('buy'+i),locked=!available(s,i)
+  let q=quote(s,i,n?actions[amount]:'buy')
+  if(!q.count&&n<10000)q=quote(s,i,'buy')
+  el.disabled=!online||locked||n>=10000||s.b<q.price
+  let label=n===10000?'MAX':(locked?L('Закрыто','Yopiq'):!n&&q.count===1?L('Открыть','Ochish'):'+'+q.count+L(' ур.',' dar.'))+'<b>'+short(q.price)+'</b>'
+  if(el.innerHTML!==label)el.innerHTML=label
+  if(n){
+   let run=$('make'+i),playing=active(i)
+   run.disabled=!online||playing
+   run.querySelector('span').textContent=playing?(auto(i)?L('Авто','Avto'):L('В работе','Jarayonda'))+' · '+timeText(span(s,i)-s.phase[i]):L('▶ Запустить','▶ Boshlash')
+   const fill=run.querySelector('i'),duration=span(s,i)
+   if(playing&&fill.dataset.duration!==String(duration)){
+    fill.dataset.duration=String(duration)
+    fill.style.animation='cycleFill '+duration+'s linear -'+s.phase[i]+'s '+(auto(i)?'infinite':'1 forwards')
+   }else if(!playing)fill.style.animation='none'
+   fill.style.width=(playing?100*s.phase[i]/duration:0)+'%'
+  }
+ })
 }
+function metrics(){
+ let key=[rank(s),uz,s.capital,s.sex].join('-')
+ if($('who').dataset.rank!==key){$('who').innerHTML=portrait();$('who').dataset.rank=key}
+ $('gems').textContent='◆ '+s.gems
+ $('balance').textContent=short(s.b)+' BYK'
+ $('grade').textContent=titleAt(rank(s))
+ $('stats').textContent=L('Автодоход · +','Avtomatik · +')+short(rate(s))+L(' BYK/с',' BYK/s')
+ if($('runTotal'))$('runTotal').textContent=short(s.run)
+ refreshRows();updates()
+}
+function personnel(){
+ let labels=L(['Обычные','Профи','Элита'],['Oddiy','Professional','Elita'])
+ let roles=L(['Запускает каждый цикл автоматически','Снижает цену уровней на 10%','Удваивает скорость и прибыль'],['Avtomatik ishlab chiqarish','Darajalar 10% arzon','Tezlik va foyda ×2'])
+ let staffNames=[moreNames(),L('Сардор Дилноза Азиз Гули Анвар Нигора Дониёр Сабина Одил Зиёда Шерзод Малика','Sardor Dilnoza Aziz Guli Anvar Nigora Doniyor Sabina Odil Ziyoda Sherzod Malika').split(' '),L('Тимур Зебо Камол Азиза Шахбоз Дилором Умид Рано Илхом Нилуфар Даврон Муниса','Temur Zebo Kamol Aziza Shahboz Dilorom Umid Raʼno Ilhom Nilufar Davron Munisa').split(' ')]
+ return tabs(labels,staff,'staff')+'<p>'+roles[staff]+'</p>'+names().map((name,i)=>{
+  let id=staff*12+i,done=s.man[i]>staff,lock=!s.l[i]||s.man[i]<staff,cost=costOf('man',id)
+  return `<div class="card expert"><aside>${face(id)}</aside><div><b>${staffNames[staff][i]}</b><small>${name}</small>
+  ${lock?'<small>🔒 '+(!s.l[i]?L('Открой бизнес','Biznes oching'):labels[staff-1])+'</small>':''}</div>
+  <button class="gold" data-cost="${cost}" ${done||lock?'data-owned':''} onclick="go('man',${id})">${done?'✓':L('Нанять','Yollash')+'<br>'+short(cost)}</button></div>`
+ }).join('')
+}
+function upgrades(){
+ const a=wallets[gear],w=wallet(a),unit=['BYK','◆','♦'][gear],value=[25,50,75][gear]
+ const labels=[L('Оборудование','Uskuna').split('|'),...moreGear()]
+ const extras=L(['Расширение','Логистика','Маркетинг','Франшиза','Экспорт','Бренд','Дизайн','Партнёрство','Новая технология'],['Kengayish','Logistika','Marketing','Franshiza','Eksport','Brend','Dizayn','Hamkorlik','Yangi texnologiya'])
+ return tabs(['BYK','◆ '+L('Кристаллы','Kristallar'),'♦ '+L('Инвесторы','Investorlar')],gear,'gear')+
+ `<p>${L('Куплено','Sotib olindi')} · ${wallets.reduce((v,k)=>v+s[k].reduce((x,y)=>x+y,0),0)}/156 · ${short(s[w])} ${unit}</p>
+ <small>${L('Каждая ступень добавляет ','Har bosqich ')}+${value}% ${L('к базовой прибыли. ','asosiy foydaga. ')}${gear?L('Сохраняется после перезапуска.','Qayta boshlaganda saqlanadi.'):L('На текущее прохождение.','Joriy bosqich uchun.')}</small>`+
+ names().map((name,i)=>{
+  let k=s[a][i],max=tiers[a].length,id=k*12+i,done=k===max,cost=done?0:costOf(a,id)
+  let title=gear?extras[5+2*(gear-1)+k]:k<5?labels[k][i]||labels[k][0]:extras[k-5]
+  return `<div class="card expert"><aside>${art(i)}</aside><div><b>${name}</b><small>${k}/${max} · ${done?'MAX':title}</small>${!s.l[i]?'<small>'+L('Открой бизнес','Biznes oching')+'</small>':''}</div>
+  <button class="gold" data-wallet="${w}" data-cost="${cost}" ${done||!s.l[i]?'data-owned':''} onclick="go('${a}',${id})">${done?'✓':L('Купить','Olish')+'<br>'+short(cost)+' '+unit}</button></div>`
+ }).join('')
+}
+function investor(){
+ const k=reward(s)
+ return `<div class="overview capital"><h2>${L('Инвесторы','Investorlar')} · ${s.capital}</h2>
+ <strong>+${short(2*s.capital)}%</strong>
+ <p>${L('Каждый инвестор навсегда добавляет 2% к прибыли и даёт одно очко на улучшения.','Har bir investor foydaga doimiy 2% va yaxshilash uchun bir ochko beradi.')}</p>
+ <b>♦ ${s.points} · ${L('Перезапуски','Qayta boshlashlar')} ${s.partners}</b>
+ <h2>${L('За это прохождение','Joriy bosqich')} · <span id="runTotal">${short(s.run)}</span> BYK</h2>
+ <p>${L('Нужно 6 бизнесов и 1 млн заработанных BYK. Чем больше заработок, тем больше инвесторов.','6 biznes va 1 mln BYK daromad kerak. Daromad oshsa, investorlar ham ko‘payadi.')}</p>
+ <button class="gold wide" ${k?'':'disabled'} onclick="confirmReset()">${L('Продать бизнесы','Bizneslarni sotish')} · +${k} ♦</button></div>`
+}
+function confirmReset(){
+ if(reward(s)&&confirm(L('Начать заново с 35 BYK? Баланс, предприятия, менеджеры и улучшения за BYK обнулятся. Имущество, карьера, кристаллы и постоянные улучшения останутся.','35 BYK bilan boshlaysizmi? Balans, biznes, menejer va BYK yaxshilanishlari bekor qilinadi. Mulk, martaba, kristallar va doimiy yaxshilanishlar saqlanadi.'))){go('invest',s.partners);visit(1)}
+}
+
 function render(){
-document.querySelector(".bank").hidden=page===1;
-document.documentElement.lang=uz?'uz':'ru';$('lang').textContent=uz?'RU':'UZ';$('mode').textContent=live?'TELEGRAM':'DEMO'
+document.documentElement.lang=uz?'uz':'ru';$('lang').textContent=uz?'RU':'UZ';$('mode').textContent=live?'2.0':'DEMO 2.0'
 $('tabs').innerHTML=titles().map((v,i)=>'<button class="'+(page===tabPages[i]?'active':'')+'" onclick="visit('+tabPages[i]+')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="'+paths[i]+'"/></svg>'+v+'</button>').join('')
-let h='',next=s.l.indexOf(0)
-if(page===0)h='<div class="stage">'+skyline()+'<button class="coin" aria-label="BOYAKA BYK" onclick="tap()"><span>BYK</span></button></div><small class="hint">'+L('Нажимай на монету, чтобы заработать BYK','BYK yig‘ish uchun tangani bosing')+'</small><div class="line"><div class="energy"><b id="energy"></b><div class="bar"><div id="fill"></div></div></div><button id="boost" onclick="go(\'boost\')"></button></div><h2>'+L('Следующая цель','Keyingi maqsad')+'</h2>'+(next<0?'BOYAKA 🏆':shop(next))
+
+let h=''
+if(page===6)h=upgrades()
+if(page===7)h=personnel()
+if(page===8)h=investor()
 if(page===1)h=catalog()
 if(page===2||page===4)h=social()
 if(page===5)h=profile()
 if(page===3){
-let tasks=L(['Сделать 25 тапов','Открыть самсахону','Получать 10 BYK/с','Ежедневный бонус'],['25 marta bosish','Somsoxona ochish','10 BYK/s daromad','Kunlik bonus'])
+let tasks=L(['Завершить 25 циклов','Открыть самсахону','Автодоход 10 BYK/с','Ежедневный бонус'],['25 ta davrni tugatish','Somsoxona ochish','10 BYK/s daromad','Kunlik bonus'])
 h=combo()+perks()+'<h2>'+L('Задания','Vazifalar')+'</h2>'+tasks.slice(0,3).map((v,i)=>{let done=i===3?s.day===Math.floor((now()+18000)/86400):s.done&(1<<i);return '<div class="card"><div>'+v+'<small>+'+[30,50,250,40][i]+' BYK</small></div><button '+(done||i<3&&!ready(s)[i]?'disabled':'')+' onclick="go(\''+(i===3?'daily':'task')+'\','+i+')">'+(done?'✓':L('Забрать','Olish'))+'</button></div>'}).join('')}
 $('panel').innerHTML=h;$('note').textContent=L('BYK — игровые очки без вывода и обмена.','BYK — o‘yin ochkolari. Pulga almashtirilmaydi.');metrics()}
 function invite(){if(!bot)return;tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent('https://t.me/'+bot+'?start='+code)+'&text='+encodeURIComponent(L('Кто первым откроет бизнес-центр в BOYAKA?','BOYAKA’da kim birinchi biznes markazi ochadi?')))}
 $('lang').onclick=()=>{uz=!uz;try{localStorage.tbLang=uz?'uz':'ru'}catch{}render()}
-function tap(){if(!s.e||!online)return;let f=document.createElement('div');f.className='float';f.textContent='+'+power(s);f.style.left=35+Math.random()*26+'%';document.querySelector('.stage,.control').append(f);setTimeout(()=>f.remove(),660);go('tap')}
-let queue=Promise.resolve(),retired=false,warmup=0
+function offline(n=0){if(n<=0)return;$('toast').textContent=L('За время отсутствия +','Oflayn daromad +')+F(n)+' BYK';$('toast').hidden=false;clearTimeout(window.tbTimer);window.tbTimer=setTimeout(()=>$('toast').hidden=true,3200)}
+let pending=[],sending=false,retry=null,loaded=false,retired=false,boardRequest=null,refresh=false
+
+function say(text){
+ $('toast').textContent=text;$('toast').hidden=false;clearTimeout(window.tbTimer)
+ window.tbTimer=setTimeout(()=>$('toast').hidden=true,2300)
+}
+function saveDemo(){try{localStorage.tbDemo=JSON.stringify(s)}catch{}}
 function go(a,i){
-if(retired)return
-if(!live){let old=s.l[i];act(s,now(),a,i);if(a.startsWith("buy")&&s.l[i]>old)notify(i);try{localStorage.tbDemo=JSON.stringify(s)}catch{}a==='tap'?metrics():render();return}
-if(!online&&a!=='load'||busy>=14)return
-busy++;queue=queue.then(async()=>{try{if(retired)return
-let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:tg.initData,a,i,ref:new URLSearchParams(location.search).get('ref')}),signal:AbortSignal.timeout(75000)})
-if(res.status===403){
- online=false
- document.querySelector('main').innerHTML=`<section class="overview" style="margin-top:22vh;text-align:center"><h1>BOYAKA</h1><p>${L('Открой игру в новом боте. Войди с тем же аккаунтом Telegram, чтобы продолжить.','O‘yinni yangi botda oching. Davom etish uchun shu Telegram hisobidan foydalaning.')}</p><a href="https://t.me/BoyakaGameBot?start=play" style="display:block;background:#ffd36a;color:#15243e;padding:14px;border-radius:12px;font-weight:bold;text-decoration:none">@BoyakaGameBot →</a></section>`
- retired=true
- return
-}
-if(res.status===503&&a==='load'&&warmup++<4){setTimeout(()=>go('load'),1800);return}
-if(!res.ok)throw Error()
-let obj=await res.json();let old=s.l[i];s=obj.s;expand(s);if(a==='load')offline(obj.away);if(a.startsWith('buy')&&s.l[i]>old)notify(i);if(a==='boards'){
- for(let k of ['top','weekly','teams','friends'])if(obj[k])board[k]=obj[k]
+ if(retired)return
+ if(a==='boards'){if(live){boardRequest=i;flush()}return}
+ if(a==='load'){if(live){refresh=true;flush()}return}
+ if(!online||pending.length>=64){say(L('Подожди, идёт сохранение','Saqlanmoqda, kuting'));return}
+ const t=now(),old=s.l[i]
+ act(s,t,a,i)
+ if(a==='avatar')closeHero()
+ if(a in modes&&s.l[i]>old){
+  let hit=marks.filter(m=>old<m&&m<=s.l[i]).pop()
+  say(names()[i]+' · '+s.l[i]+(hit?' · '+milestone(hit):''))
+  tg?.HapticFeedback?.notificationOccurred('success')
  }
- if(a==='load'&&[2,4].includes(page))setTimeout(()=>go('boards',page===2?1:0),0)
- if(a==='region')setTimeout(()=>go('boards',0),0)
- code=obj.code;bot=obj.bot;online=true;if(a==='load'&&!$('intro'))maybeHero();if(a==='avatar')closeHero();$('warn').textContent=obj.boardError?L('Не удалось обновить рейтинг','Reyting yangilanmadi'):'';a==='tap'?metrics():render()
-}catch{if(a==='avatar'){closeHero()}if(a!=='boards')online=false;$('warn').textContent=L('Нет связи. Открой игру заново в Telegram.','Aloqa yo‘q. O‘yinni Telegramda qayta oching.')}finally{busy--}})
+ if(live){
+  pending.push({a,i,t})
+  if(a==='region')boardRequest=0
+  flush()
+ }else saveDemo()
+ render()
 }
-function offline(n){if(n<=0)return;$('toast').textContent=L('За время отсутствия +','Oflayn daromad +')+F(n)+' BYK';$('toast').hidden=false;clearTimeout(window.tbTimer);window.tbTimer=setTimeout(()=>$('toast').hidden=true,3200)}
-if(!live){let prev=s.b;sync(s,now());offline(s.b-prev)}
-$('tag').textContent=L('Построй свою бизнес-империю!','O‘z biznes imperiyangizni quring!')
-document.querySelector('.city').innerHTML=skyline().replaceAll('#16473f','#0d1637').replaceAll('#21554c','#111e45').replaceAll('#25574f','#253969').replaceAll('#397368','#445d96').replaceAll('#103831','#101937')
+function batch(){
+ const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')
+ return {a:'batch',i:{id,ops:pending.slice(0,16).map(x=>[x.a,x.i??null])}}
+}
+async function flush(){
+ if(!live||sending||retired)return
+ sending=true
+ try{
+  while(retry||pending.length||refresh||boardRequest!=null){
+   let cmd=retry
+   if(!cmd){
+    if(pending.length)cmd=batch()
+    else if(refresh){refresh=false;cmd={a:'load'}}
+    else {cmd={a:'boards',i:boardRequest};boardRequest=null}
+   }
+   retry=cmd
+   let controller=new AbortController(),timer=setTimeout(()=>controller.abort(),75000)
+   let obj
+   try{
+    const res=await fetch('https://tashboss.onrender.com/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...cmd,data:tg.initData,ref:new URLSearchParams(location.search).get('ref')}),signal:controller.signal,keepalive:true})
+    if(res.status===403){retired=true;throw Error('auth')}
+    if(!res.ok)throw Error('server')
+    obj=await res.json()
+    if(obj.s?.capital==null)throw Error('version')
+   }finally{clearTimeout(timer)}
+   retry=null
+   if(cmd.a==='batch')pending.splice(0,cmd.i.ops.length)
+   code=obj.code;bot=obj.bot
+   for(let k of ['top','weekly','teams','friends'])if(obj[k])board[k]=obj[k]
+   lastContact=Date.now()
+   s=obj.s
+   offset=s.t-Math.floor(Date.now()/1000)
+   for(let op of pending)act(s,Math.min(now(),op.t),op.a,op.i)
+   sync(s,now())
+   online=true
+   $('warn').textContent=obj.boardError?L('Не удалось обновить рейтинг','Reyting yangilanmadi'):''
+   render()
+   if(!loaded){loaded=true;reveal();offline(obj.away)}else if(cmd.a==='load'&&obj.away>0)offline(obj.away)
+  }
+  attempts=0
+ }catch(err){
+  if(!loaded&&!retired&&attempts++<7){
+   $('tag').textContent=L('Запускаем сервер…','Server ishga tushmoqda…')
+   setTimeout(flush,Math.min(8000,1500*attempts));return
+  }
+  online=false
+  if(!loaded)$('intro')?.remove()
+  $('warn').innerHTML=retired?`<a style="color:white" href="https://t.me/BoyakaGameBot?start=play">${L('Войти через @BoyakaGameBot','@BoyakaGameBot orqali kirish')}</a>`:`<button onclick="attempts=0;flush()">${L('Не удалось сохранить. Повторить','Saqlanmadi. Qayta urinish')}</button>`
+  render()
+ }finally{sending=false}
+}
+let attempts=0,lastContact=0
 function reveal(){
- const el=$('intro');if(!el)return
- maybeHero();el.classList.add('out');setTimeout(()=>el.remove(),300)
+ const el=$('intro')
+ if(el){el.classList.add('out');setTimeout(()=>el.remove(),300)}
+ maybeHero()
 }
-render();if(live)$('warn').textContent=L('Загрузка профиля…','Profil yuklanmoqda…');go('load')
-const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-Promise.all([delay(matchMedia('(prefers-reduced-motion: reduce)').matches?100:1500),Promise.race([queue,delay(4500)])]).then(reveal)
-$('intro').onclick=reveal
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)go('load')})
+$('tag').textContent=L('Запускаем бизнесы…','Bizneslar ishga tushmoqda…')
+document.querySelector('.city').innerHTML=skyline()
+if(!live){
+ let prev=s.b;sync(s,now());saveDemo();render()
+ setTimeout(()=>{reveal();offline(s.b-prev)},850)
+}else{
+ go('load')
+ setTimeout(()=>{if(!loaded&&$('tag'))$('tag').textContent=L('Сервер просыпается. Это может занять минуту.','Server ishga tushmoqda. Bir daqiqa kuting.')},5500)
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&live)go('load')
+ if(!live)saveDemo()
+})
 setInterval(()=>{
- if(document.hidden||retired||!online||busy)return
- let d=s.comboDay,h=s.until>s.t,r=rank(s),t=now()
+ if(document.hidden||!online||retired)return
+ if(now()<=s.t)return
+ let d=s.comboDay,r=rank(s),t=now(),was=s.active,gain=reward(s),oldAuto=rate(s)
  sync(s,t)
  if(d!==s.comboDay){choice=0;if(live)go('load')}
- if(h!==(s.until>s.t)||d!==s.comboDay||r!==rank(s)||(page===3&&t%10===0))render()
+ if(!live)saveDemo()
+ else if(!sending&&Date.now()-lastContact>600000)go("load")
+ if(d!==s.comboDay||r!==rank(s)||was!==s.active||(page===3&&t%5===0)||(page===8&&gain!==reward(s))||oldAuto!==rate(s))render()
  else metrics()
-},1000)
+},200)
+
 </script></html>

@@ -14,6 +14,7 @@ production=os.getenv('RENDER_EXTERNAL_HOSTNAME')==HOST
 BASE='https://'+HOST if production else (os.getenv('BASE_URL') or 'https://'+HOST).rstrip('/')
 BOT='TashBoss_bot'
 NEW_BOT='BoyakaGameBot'
+PLAY='https://boyaka-play.onrender.com'
 NEW_TOKEN=os.getenv('BOYAKA_TOKEN','').strip()
 NEW_SECRET=hmac.digest(NEW_TOKEN.encode(),b'boyaka-webhook', 'sha256').hex()
 new_status='waiting_for_token' if not NEW_TOKEN else 'pending'
@@ -106,10 +107,10 @@ def connect_new():
                 return
             call('setWebhook',url=url,secret_token=NEW_SECRET,allowed_updates=['message'])
             if call('getWebhookInfo')['url']!=url:raise ValueError('webhook')
-            menu={'type':'web_app','text':'Play','web_app':{'url':BASE}}
-            if not game_menu(call('getChatMenuButton')):
+            menu={'type':'web_app','text':'Play','web_app':{'url':PLAY}}
+            if not (call('getChatMenuButton').get('web_app',{}).get('url')==PLAY):
                 call('setChatMenuButton',menu_button=menu)
-                if not game_menu(call('getChatMenuButton')):raise ValueError('menu')
+                if not (call('getChatMenuButton').get('web_app',{}).get('url')==PLAY):raise ValueError('menu')
             new_status='configured'
             return
         except Exception:
@@ -123,6 +124,9 @@ async def lifespan(app):
     yield
 
 app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(CORSMiddleware,allow_origins=[PLAY],allow_methods=['POST'],allow_headers=['Content-Type'])
 
 @app.get('/')
 @app.get('/webapp')
@@ -138,7 +142,7 @@ def ranks():
     return FileResponse(Path(__file__).with_name('ranks.webp'),media_type='image/webp')
 
 @app.get('/health')
-def health():return {'version':'1.3','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
+def health():return {'version':'2.0','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
 
 @app.post('/telegram/boyakagame')
 async def hook(request:Request):
@@ -148,7 +152,7 @@ async def hook(request:Request):
     chat=msg.get('chat') or {}
     cmd=(msg.get('text') or '').lower().split()
     if chat.get('type')!='private' or not cmd or cmd[0] not in ('/start','/start@'+NEW_BOT.lower()):return {}
-    link=BASE
+    link=PLAY
     if len(cmd)>1 and re.fullmatch('[0-9a-f]{20}',cmd[1]):link+='/?ref='+cmd[1]
     return dict(method='sendMessage',chat_id=chat['id'],text='Добро пожаловать в BOYAKA! Зарабатывай игровые BYK, открой самсахону и построй свою бизнес-империю.',
                 reply_markup={'inline_keyboard':[[{'text':'Играть в BOYAKA','web_app':{'url':link}}]]})
@@ -202,7 +206,15 @@ def persist(uid,ref,t,a,i):
                 if matches and matches[0].id!=uid:values['parent']=ref
         old_region=s.get('region',-1)
         previous=s.get('weekly',0) if s.get('week')==week_of(t) else 0
-        away=step(s,t,a,i)
+        if a=='batch':
+            recent=values.get('recent',[])
+            away=step(s,t,'load')
+            if i['id'] not in recent:
+                for action,index in i['ops']:
+                    step(s,t,action,index)
+                values['recent']=(recent+[i['id']])[-24:]
+        else:
+            away=step(s,t,a,i)
         parent=values.get('parent')
         if parent and not values.get('active') and s['l'][0] and s['taps']>=25:
             inviter=match(parent,tx)
@@ -212,7 +224,7 @@ def persist(uid,ref,t,a,i):
                 s['gems']+=2
         values.update(state=s,score=s['total'],code=code)
         tx.set(doc,values)
-        if s['weekly']!=previous or a in ('region','item','boards','avatar'):
+        if s['weekly']!=previous or a in ('region','item','boards','avatar') or (a=='batch' and any(k in ('region','item','avatar','invest') for k,_ in i['ops'])):
             tx.set(week.collection('scores').document(code),dict(public(values),points=s['weekly']))
         delta=s['weekly']-(previous if old_region>=0 else 0)
         if s['region']>=0 and delta>0:
@@ -237,7 +249,16 @@ def play(payload:dict):
     t=int(time.time())
     uid,ref=auth(payload.get('data'),t)
     a=payload.get('a')
-    if a not in ('load','avatar','tap','buy','buy5','buy10','buyMax','up','man','task','daily','badge','rush','boost','friends','invest','boards','region','guess','combo','item','event','project','collect'):
-        raise HTTPException(400)
+    allowed=('avatar','start','buy','buy5','buy10','buyMax','buyNext','up','man','gemUp','fundUp',
+             'task','daily','badge','rush','friends','invest','region','guess','combo','item','event','project','collect')
+    if a=='batch':
+        batch=payload.get('i')
+        if not isinstance(batch,dict) or not isinstance(batch.get('id'),str) or not re.fullmatch('[0-9a-f]{32}',batch['id']):
+            raise HTTPException(400)
+        ops=batch.get('ops')
+        if not isinstance(ops,list) or not 1<=len(ops)<=16:raise HTTPException(400)
+        for op in ops:
+            if not isinstance(op,list) or len(op)!=2 or op[0] not in allowed:raise HTTPException(400)
+    elif a not in allowed+('load','boards'):raise HTTPException(400)
     try:return persist(uid,ref or payload.get("ref"),t,a,payload.get('i'))
     except Exception:raise HTTPException(503,'Game storage unavailable') from None
