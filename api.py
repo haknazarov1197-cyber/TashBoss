@@ -82,7 +82,25 @@ def connect():
             break
         except Exception:
             hook_status='failed_'+hook_status
-    print('BOYAKA Telegram:',hook_status,flush=True)
+    print('BoyAka Telegram:',hook_status,flush=True)
+
+brand_status='pending'
+
+def sync_brand(call):
+    global brand_status
+    ok=True
+    for lang in ('','ru','uz','en'):
+        params={'language_code':lang} if lang else {}
+        for field,key in [('Name','name'),('Description','description'),('ShortDescription','short_description')]:
+            try:
+                old=call('getMy'+field,**params)[key]
+                new=re.sub(r'(?<![\w@/])boy ?aka(?![\w/-]|\.\w)','BoyAka',old,flags=re.I)
+                if old!=new:
+                    call('setMy'+field,**params,**{key:new})
+                    if call('getMy'+field,**params)[key]!=new:ok=False
+            except Exception:
+                ok=False
+    brand_status='verified' if ok else 'partial'
 
 def connect_new():
     global new_status,new_verified
@@ -120,6 +138,7 @@ def connect_new():
             else:
                 new_status='menu_mismatch'
                 continue
+            sync_brand(call)
             new_status='configured'
             return
         except Exception:
@@ -151,7 +170,7 @@ def ranks():
     return FileResponse(Path(__file__).with_name('ranks.webp'),media_type='image/webp')
 
 @app.get('/health')
-def health():return {'version':'2.2','service':'BOYAKA','TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
+def health():return {'version':'2.2','service':'BoyAka','branding':brand_status,'TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
 
 @app.post('/telegram/boyakagame')
 async def hook(request:Request):
@@ -163,8 +182,8 @@ async def hook(request:Request):
     if chat.get('type')!='private' or not cmd or cmd[0] not in ('/start','/start@'+NEW_BOT.lower()):return {}
     link=PLAY
     if len(cmd)>1 and re.fullmatch('[0-9a-f]{20}',cmd[1]):link+='/?ref='+cmd[1]
-    return dict(method='sendMessage',chat_id=chat['id'],text='Добро пожаловать в BOYAKA! Зарабатывай игровые BYK, открой самсахону и построй свою бизнес-империю.',
-                reply_markup={'inline_keyboard':[[{'text':'Играть в BOYAKA','web_app':{'url':link}}]]})
+    return dict(method='sendMessage',chat_id=chat['id'],text='Добро пожаловать в BoyAka! Зарабатывай игровые BYK, открой самсахону и построй свою бизнес-империю.',
+                reply_markup={'inline_keyboard':[[{'text':'Играть в BoyAka','web_app':{'url':link}}]]})
 
 def auth(raw,t):
     if not isinstance(raw,str) or len(raw)>10000:raise HTTPException(403)

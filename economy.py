@@ -1,4 +1,4 @@
-"""Server-side rules for BOYAKA 2.1."""
+"""Server-side rules for BoyAka 2.1."""
 import re
 from math import ceil
 

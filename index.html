@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>BOYAKA</title>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>BoyAka</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#071413;color:#f3faf4;font:15px system-ui,sans-serif}main{max-width:470px;min-height:100dvh;margin:auto;background:linear-gradient(#102c29,#081b1a 62%);padding:18px 18px 112px}button{font:inherit;cursor:pointer;background:#193b37;color:#edfff8;border:0;border-radius:14px;padding:12px;font-weight:650;touch-action:manipulation}button:active{transform:scale(.97)}button:disabled{opacity:.55;cursor:default}header,.line,.card,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}header strong{font-size:23px;letter-spacing:-1px;font-style:italic}em{color:#70f3be}small{font-size:12px;color:#9bbdb3;display:block;line-height:1.55}header button{padding:8px 13px}header span{margin-right:auto;border:1px solid #487269;color:#acd1c4;padding:4px 8px;font-size:10px;border-radius:8px}#balance{font-size:clamp(28px,9vw,44px);font-weight:800;letter-spacing:-1.6px;overflow-wrap:anywhere}#balance:after{content:" BYK";font-size:17px;color:#ffd47e;letter-spacing:0}.bank{text-align:center;margin:22px 0 14px}.stats{color:#83eeca;font-weight:650;font-size:14px}.stage{position:relative;height:clamp(225px,37dvh,338px);background:radial-gradient(ellipse,#237969,transparent 70%);margin:0 -18px;display:grid;place-items:center;isolation:isolate}.stage svg{position:absolute;width:100%;bottom:0;z-index:-1}.coin{border-radius:50%;width:min(53vw,25dvh,222px);aspect-ratio:1;box-shadow:0 8px #a56722,0 15px 38px #031412,0 0 0 13px #ffe09516,inset 0 0 0 3px #ffe2a0;background:linear-gradient(145deg,#fff6ca,#e2952b 48%,#ffe3a4 80%);padding:12px;user-select:none;-webkit-tap-highlight-color:transparent}.coin span{display:grid;place-items:center;height:100%;border-radius:50%;border:3px solid #bf7b28;background:linear-gradient(135deg,#edac40,#ffeab4 60%,#d88a21);box-shadow:inset 0 0 0 5px #f7c869;color:#704011;font:bold italic min(17vw,9vh,82px) Arial;letter-spacing:-.12em;padding-right:10%;text-shadow:1px 2px #fff0ba}.coin:active{transform:translateY(5px) scale(.96)}.gold{background:#ffd27d;color:#31200e}.card{background:#13302e;border:1px solid #264440;border-radius:19px;padding:14px;margin-top:10px}.card div{flex:1}.card small{margin-top:4px}.card button{font-size:13px}.card i{font-style:normal;font-size:26px}nav{background:#0b2221;border-top:1px solid #30514c;bottom:0;position:fixed;left:50%;transform:translateX(-50%);width:min(100%,470px);padding:10px 8px calc(12px + env(safe-area-inset-bottom));gap:2px;z-index:4}nav button{background:none;color:#94aba6;padding:8px 1px;font-size:11px;flex:1}nav svg{width:22px;height:22px;display:block;margin:auto auto 5px}nav .active{color:#7af6c6;background:#183b34}h2{font-size:22px;margin:18px 0 8px}.bar{background:#244540;height:8px;border-radius:9px;overflow:hidden;margin:9px 0}.bar div{height:100%;background:#77eab8}.energy{flex:1;margin-right:12px;font-size:13px}.hint{text-align:center;margin:9px 0 16px}.float{position:absolute;color:#fff5bd;font-size:26px;font-weight:900;animation:up .65s ease-out forwards;pointer-events:none;text-shadow:0 1px 5px #30210b}@keyframes up{to{transform:translateY(-88px);opacity:0}}#warn{color:#ffcb84}p{line-height:1.5;color:#b6d5ce}#city{width:100%;background:#0e2927;border-radius:20px}.note{margin-top:16px;text-align:center}input{width:100%}
 .firm{border-radius:19px;padding:12px 11px;display:grid;grid-template-columns:19% 1fr 30%;align-items:center;gap:8px;margin:11px 0;background:linear-gradient(120deg,#193e3b,#112c2b);border:1px solid #2b524c;box-shadow:0 4px 12px #00191844}.pic{position:relative}.pic span{position:absolute;top:-5px;left:-5px;font-size:9px;background:#0b2422;border-radius:5px;padding:2px 4px;color:#f8dc99}.art{width:100%;display:block}.firm.next{border-color:#e6b769;background:linear-gradient(110deg,#36483a,#15332f)}.firm button{font-size:12px;padding:10px 2px;color:#172c26;background:#ffcd75;line-height:1.2}.firm button:disabled{opacity:1;background:#3b504a;color:#c6d5cc}.owned button:not(:disabled){background:#78e4b9}.firm button span{display:block;font-size:clamp(11px,3vw,14px);margin-top:5px;font-weight:800}.firm strong{font-size:clamp(13px,3.6vw,16px);overflow-wrap:anywhere}.info small{color:#8bedbf;margin-top:5px}.detail{grid-column:1/-1;display:flex;gap:8px;align-items:center}.meter{flex:1;border-radius:10px;height:6px;background:#081e1d;overflow:hidden}.meter div{height:100%;background:#eec06a;transition:width .2s}.owned .meter div{background:#5ec799}.locked{background:#112724;border-color:#213a37}.locked .pic{filter:grayscale(1);opacity:.63}.locked .info small,.locked strong{color:#a3bab5}.locked button:disabled{background:#1c3432;color:#9ab4af}.locked button span{font-size:11px}#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);padding:13px 17px;z-index:8;background:#dbffdb;color:#0f4034;border-radius:16px;box-shadow:0 5px 24px #0006;font-weight:700;font-size:14px;width:max-content;max-width:92%}.catalog{display:flex;align-items:center;justify-content:space-between;margin-top:5px}.catalog h2{margin:0;font-size:21px}.catalog span{font-weight:bold;color:#ffda94}.fast{position:sticky;top:0;z-index:2;background:#0e2926;padding:9px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}.fast button{background:#ffd27d;color:#122622;padding:13px 16px}.fast small{color:#92ecc6}.fast b{font-size:17px}.fast .float{bottom:0;right:10%}html{scroll-padding-top:80px}
@@ -141,7 +141,7 @@ nav button{min-width:0;font-size:clamp(8px,2.32vw,11px);overflow-wrap:anywhere}
 .receipt{text-align:center;padding:18px}.receipt strong{display:block;font-size:26px;margin:18px 0;overflow-wrap:anywhere}.receipt .gold{margin-top:16px;font-size:16px}
 .receipt .vista{background:var(--vista) center 71%/cover;height:min(22vh,145px);border-radius:14px}
 </style>
-<div id="intro" role="status"><div class="city"></div><div class="brand"><h1>BOY<em>AKA</em></h1><small id="tag">От самсахоны до Tashkent City</small><div class="loader"></div></div></div>
+<div id="intro" role="status"><div class="city"></div><div class="brand"><h1>Boy<em>Aka</em></h1><small id="tag">От самсахоны до Tashkent City</small><div class="loader"></div></div></div>
 <div hidden id="toast" role="status"></div><main><header><div id="who" style="display:contents"></div><button id="gems" onclick="visit(3)"></button><span id="mode"></span><button id="lang"></button></header>
 <div class="bank"><small id="grade"></small><div id="balance">0</div><div class="stats" id="stats"></div></div>
 <div id="warn" role="status"></div><section id="panel"></section><small class="note" id="note"></small><nav id="tabs"></nav></main>
@@ -153,7 +153,7 @@ const hours=[1,2,3,4,6,8],fees=[3,6,12,20,35]
 function fresh(t){return {night:0,b:35,total:0,t,l:prices.map(()=>0),taps:0,day:-1,done:0,boost:0,refs:0}}
 const gifts=[40, 75, 150, 250, 500, 750, 1500, 1000, 1250, 3000, 1750, 2000, 2250, 2500, 5500, 3000, 3250, 3500, 3750, 8000, 4250, 4500, 4750, 5000, 10500, 5500, 5750, 6000, 6250, 13000]
 const today=t=>Math.floor((t+18000)/86400)
-const limits=[0,1e4,1e5,1e6,1e7,1e8,1e9,1e11],ranks=['Oddiy bola','Savdogar','Tadbirkor','Biznesmen','Millioner','Magnat','Milliarder','BOY AKA']
+const limits=[0,1e4,1e5,1e6,1e7,1e8,1e9,1e11],ranks=['Oddiy bola','Savdogar','Tadbirkor','Biznesmen','Millioner','Magnat','Milliarder','BoyAka']
 function rank(s){return limits.filter(v=>s.total>=v).length-1}
 const requiredFirms=[3, 4, 5, 6, 8, 11, 5, 7, 9, 10, 1, 4, 12, 12],requiredLevels=[10, 18, 28, 40, 60, 105, 30, 50, 75, 90, 3, 15, 130, 160],previousItem=[-1, 0, 1, 2, 3, 4, -1, 6, 7, 8, -1, -1, 5, 9]
 const items=[25000, 250000, 2500000, 25000000, 500000000, 250000000000, 4000000, 80000000, 2500000000, 50000000000, 1500, 150000, 3000000000000, 15000000000000],bonuses=[5, 8, 10, 12, 15, 20, 8, 12, 16, 25, 5, 10, 30, 40],plans=[[100, 300, 20], [5000, 1800, 1500], [100000, 7200, 50000]]
@@ -303,7 +303,7 @@ paths.push('M3 20H21M5 17V12M11 17V10M17 17V6M3 9L10 5 14 7 21 2')
 function art(i){return `<div class="art" style="background-position:${(i%4)*100/3}% ${Math.floor(i/4)*100/3}%"></div>`}
 function portrait(){
  let r=rank(s)
- return artRank(r,true)+'<div class="identity"><strong>BOY<em>AKA</em></strong><small>'+titleAt(r)+' · ×'+(1+s.capital/50).toFixed(2)+'</small></div>'
+ return artRank(r,true)+'<div class="identity"><strong>Boy<em>Aka</em></strong><small>'+titleAt(r)+' · ×'+(1+s.capital/50).toFixed(2)+'</small></div>'
 }
 paths[2]='M2 20V18Q2 13 9 13T16 18V20M9 4A3.5 3.5 0 1 0 9.01 4M16 4Q22 7 16 11M18 14Q22 15 22 20'
 
@@ -347,14 +347,14 @@ function passport(v,own=false){
  let r=rank({total:v.score}),next=limits[r+1],pc=next?100*(v.score-limits[r])/(next-limits[r]):100
  return `<div class="passport">${artRank(r,false,v.sex||0)}<div class="stamp">${r+1} / 8</div><div class="passbody"><div class="line"><strong>${titleAt(r,v.sex||0)}</strong><small>${safeName(v.name)||(own?L('Мой профиль','Profilim'):'#'+v.code.slice(0,6))}</small></div>
  <div class="line"><span>${L('Заработано','Jami')} · <span ${own?'id=pScore':''}>${short(v.score)} BYK</span></span><span>${v.owned}/12 ${L('бизнесов','biznes')}</span></div>
- ${next?`<div class="rail"><i ${own?'id=pBar':''} style="width:${pc}%"></i></div><small>${L('До','Keyingi')} ${titleAt(r+1,v.sex||0)} · <span ${own?'id=pRest':''}>${short(next-v.score)} BYK</span></small>`:'👑 BOY AKA'}
+ ${next?`<div class="rail"><i ${own?'id=pBar':''} style="width:${pc}%"></i></div><small>${L('До','Keyingi')} ${titleAt(r+1,v.sex||0)} · <span ${own?'id=pRest':''}>${short(next-v.score)} BYK</span></small>`:'👑 BoyAka'}
  ${v.region>=0?`<small>⚑ ${towns()[v.region]}</small>`:''}</div></div>`
 }
 function inventory(v){
  return `<h2>${L('Имущество','Mulk')} · ${bits(v.items)}/14</h2><div class="chips">${goods().map((n,i)=>v.items>>i&1?`<span>${symbols[i]} ${n}</span>`:'').join('')||L('Пока нет покупок','Hali xaridlar yo‘q')}</div>`
 }
 function titleAt(r,sex=s.sex){
- return sex===1?['Oddiy qiz','Savdogar','Tadbirkor','Biznes ayol','Millioner','Magnat','Milliarder','BOYAKA'][r]:ranks[r]
+ return sex===1?['Oddiy qiz','Savdogar','Tadbirkor','Biznes ayol','Millioner','Magnat','Milliarder','BoyAka'][r]:ranks[r]
 }
 function safeName(name){
  return typeof name==='string'&&/^[A-Za-zА-Яа-яЁёҚқҒғЎўҲҳ0-9 ’‘'-]{0,18}$/u.test(name)?name.trim():''
@@ -367,7 +367,7 @@ function editHero(){
  d.oncancel=e=>{if(s.sex==null)e.preventDefault()}
  d.id='hero'
  let selected=s.sex
- d.innerHTML=`<div class="line"><strong>BOY<em>AKA</em></strong><small>Язык · Til</small></div>
+ d.innerHTML=`<div class="line"><strong>Boy<em>Aka</em></strong><small>Язык · Til</small></div>
  <div role="group" aria-label="Язык · Til" class="languages"><button lang="ru" aria-pressed="${!uz}">Русский</button><button lang="uz" aria-pressed="${uz}">O‘zbekcha</button></div>
  <h2>${L('Выбери персонажа','Qahramonni tanlang')}</h2>
  <small>${L('Доход одинаковый. Образ можно менять бесплатно.','Daromad bir xil. Qiyofani bepul almashtirish mumkin.')}</small>
@@ -430,7 +430,7 @@ function tour(replay=false){
   let [title,copy,label]=lessons()[step]
   const artBox=step===2?face(0):step===5?artRank(rank(s),true):art(0)
   const sub=[L('Первый бизнес','Birinchi biznes'),'+5 BYK · 0:02',L('Автоматизация','Avtomatlashtirish'),'1 / 25 · ×2',L('Оборудование','Uskuna'),L('Правила игры','O‘yin qoidalari')][step]
-  d.innerHTML=`<div class="line"><strong>BOY<em>AKA</em> · ${step+1}/6</strong><button id="skipGuide">${L('Пропустить','O‘tkazib yuborish')}</button></div>
+  d.innerHTML=`<div class="line"><strong>Boy<em>Aka</em> · ${step+1}/6</strong><button id="skipGuide">${L('Пропустить','O‘tkazib yuborish')}</button></div>
    <div class="rail"><i style="width:${(step+1)*100/6}%"></i></div>
    <h2>${title}</h2><p>${copy}</p>
    <div class="practice"><aside>${artBox}</aside><div><b>${step===2?moreNames()[0]:step===5?L('Профиль','Profil'):names()[0]}</b><small>${sub}</small></div>
@@ -453,7 +453,7 @@ function tour(replay=false){
 }
 function rulesPage(){
  const chapters=L([
- ['Что такое BOYAKA?','Это бизнес-симулятор в Узбекистане. Начни с самсахоны, открой 12 предприятий и собери коллекцию имущества. BYK — игровые очки. Их нельзя вывести или обменять на деньги.'],
+ ['Что такое BoyAka?','Это бизнес-симулятор в Узбекистане. Начни с самсахоны, открой 12 предприятий и собери коллекцию имущества. BYK — игровые очки. Их нельзя вывести или обменять на деньги.'],
  ['Как получать прибыль?','Открой бизнес и нажми «Запустить». Зелёная шкала показывает время до выплаты. У каждого предприятия своя длительность цикла. Менеджер повторяет цикл автоматически. При возвращении ты получишь BYK за завершённые циклы за время отсутствия в пределах лимита (от 1 до 8 часов). Увеличить лимит можно за кристаллы в профиле. Без менеджера завершится только один уже запущенный цикл.'],
  ['Уровни и бонусы','Жёлтая шкала показывает путь до следующего бонуса. Нажми на неё, чтобы увидеть все награды до 10 000 уровня. ×1 и ×10 задают число уровней, MAX выбирает максимум по балансу. «До бонуса» выбирает ближайший рубеж. Для покупки нажми кнопку с ценой.'],
  ['Менеджеры и улучшения','Обычный менеджер автоматизирует работу, профи даёт скидку 10% на уровни, элита удваивает прибыль и скорость. Нанимай по порядку. Улучшения за BYK действуют до продажи предприятий. Улучшения за кристаллы и очки инвесторов сохраняются.'],
@@ -461,7 +461,7 @@ function rulesPage(){
  ['Инвесторы и перезапуск','После открытия 6 бизнесов и заработка 1 млн BYK за прохождение можно продать предприятия. Баланс вернётся к 35 BYK, бизнесы, менеджеры и улучшения за BYK сбросятся. Каждый инвестор навсегда добавит 2% к прибыли и даст одно очко. Имущество, карьера и кристаллы останутся.'],
  ['Гараж и профиль','Покупай машины в магазине по порядку. Для покупки нужны BYK, открытые предприятия и сумма уровней. В гараже выбери купленную машину для профиля. Персонажа можно менять бесплатно. Для сохранения на сервере играй через @BoyakaGameBot. Демо сохраняется только в браузере.']
  ],[
- ['BOYAKA nima?','O‘zbekistondagi biznes simulyatori. Somsoxonadan boshlang, 12 ta biznes oching va mulk to‘plang. BYK — o‘yin ochkolari. Ularni pulga almashtirish yoki yechish mumkin emas.'],
+ ['BoyAka nima?','O‘zbekistondagi biznes simulyatori. Somsoxonadan boshlang, 12 ta biznes oching va mulk to‘plang. BYK — o‘yin ochkolari. Ularni pulga almashtirish yoki yechish mumkin emas.'],
  ['Daromad qanday olinadi?','Biznesni ochib «Boshlash»ni bosing. Yashil chiziq to‘lovgacha qolgan vaqtni ko‘rsatadi. Menejer ishni avtomatik takrorlaydi. Qaytganingda limit doirasida tugagan sikllar uchun BYK olasan. Profilda kristallar evaziga limitni 1 soatdan 8 soatgacha oshirishing mumkin. Menejersiz faqat oldindan boshlangan bitta sikl yakunlanadi.'],
  ['Darajalar va bonuslar','Sariq chiziqni bosib 10 000-darajagacha mukofotlarni ko‘ring. ×1 va ×10 miqdorni, MAX imkon qadar ko‘p darajani, «Bonusgacha» yaqin maqsadni tanlaydi. Xarid uchun narxni bosing.'],
  ['Menejer va yangilash','Oddiy menejer ishni avtomatlashtiradi. Professional 10% chegirma beradi. Elita tezlik va foydani ikki baravar oshiradi. Tartib bilan yollang. BYK yaxshilanishlari sotuvgacha amal qiladi, kristall va investor ochkolari uchun olinganlari saqlanadi.'],
@@ -609,12 +609,12 @@ const moreGear=()=>L([
 'Тестомес|Сушка воздухом|Летний айван|Рисомойка|Сервисная зона|Переговорные|Холодильные витрины|Спа-центр|Новый склад|Кинотеатр|Зал ожидания|Смотровая площадка',
 'Витрина с подогревом|Очистка воды|Печь для лепёшек|Печь для казана|Студия детейлинга|Коворкинг|Собственная пекарня|Конференц-зал|Парк грузовиков|Детский парк|Грузовой терминал|Бутик-отель',
 'Служба доставки|Робот-мойка|Чайный сад|Банкетный зал|Трасса для тест-драйва|Подземный паркинг|Доставка за час|Бассейн на крыше|Умные маршруты|Галерея бутиков|Новые маршруты|Торговая галерея',
-'Сеть самсахон|Сеть автомоек|Зал торжеств|Сеть плов-центров|Дилерская сеть|Новая башня|Сеть гипермаркетов|Курортный комплекс|Международный хаб|Крытый аквапарк|Новый авиапарк|Башня BOYAKA'
+'Сеть самсахон|Сеть автомоек|Зал торжеств|Сеть плов-центров|Дилерская сеть|Новая башня|Сеть гипермаркетов|Курортный комплекс|Международный хаб|Крытый аквапарк|Новый авиапарк|Башня BoyAka'
 ],[
 'Xamir qorish uskunasi|Havo bilan quritish|Yozgi ayvon|Guruch yuvish uskunasi|Servis hududi|Muzokara xonalari|Sovutkichli vitrinalar|Spa markazi|Yangi ombor|Kinoteatr|Kutish zali|Kuzatuv maydoni',
 'Isitiladigan vitrina|Suv tozalash tizimi|Non tandiri|Qozon o‘chog‘i|Deteyling studiyasi|Kovorking|Novvoyxona|Anjumanlar zali|Yuk mashinalari|Bolalar bog‘i|Yuk terminali|Butik mehmonxona',
 'Yetkazib berish|Robot yuvish tizimi|Choy bog‘i|Ziyofat zali|Sinov yo‘lagi|Yerosti avtoturargohi|Bir soatda yetkazish|Tomdagi basseyn|Aqlli yo‘nalishlar|Butiklar galereyasi|Yangi yo‘nalishlar|Savdo galereyasi',
-'Somsoxonalar tarmog‘i|Avtoyuvish tarmog‘i|Tantanalar zali|Osh markazlari tarmog‘i|Dilerlar tarmog‘i|Yangi minora|Gipermarketlar tarmog‘i|Dam olish majmuasi|Xalqaro markaz|Yopiq akvapark|Yangi aviapark|BOYAKA minorasi'
+'Somsoxonalar tarmog‘i|Avtoyuvish tarmog‘i|Tantanalar zali|Osh markazlari tarmog‘i|Dilerlar tarmog‘i|Yangi minora|Gipermarketlar tarmog‘i|Dam olish majmuasi|Xalqaro markaz|Yopiq akvapark|Yangi aviapark|BoyAka minorasi'
 ]).map(line=>line.split('|'))
 function face(i){
  const suit=i>=12?['#6a2853','#165365','#67472e','#3e3969'][i%4]:'#182545'
@@ -752,7 +752,7 @@ if(page===3){
 let tasks=L(['Завершить 25 циклов','Открыть самсахону','Автодоход 10 BYK/с','Ежедневный бонус'],['25 ta davrni tugatish','Somsoxona ochish','10 BYK/s daromad','Kunlik bonus'])
 h='<div id="contract">'+contract()+'</div>'+perks()+combo()+'<h2>'+L('Задания','Vazifalar')+'</h2>'+tasks.slice(0,3).map((v,i)=>{let done=i===3?s.day===Math.floor((now()+18000)/86400):s.done&(1<<i);return '<div class="card"><div>'+v+'<small>+'+[30,50,250,40][i]+' BYK</small></div><button '+(done||i<3&&!ready(s)[i]?'disabled':'')+' onclick="go(\''+(i===3?'daily':'task')+'\','+i+')">'+(done?'✓':L('Забрать','Olish'))+'</button></div>'}).join('')}
 $('panel').innerHTML=h;$('note').textContent=L('BYK — игровые очки без вывода и обмена.','BYK — o‘yin ochkolari. Pulga almashtirilmaydi.');metrics()}
-function invite(){if(!bot)return;tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent('https://t.me/'+bot+'?start='+code)+'&text='+encodeURIComponent(L('Кто первым откроет бизнес-центр в BOYAKA?','BOYAKA’da kim birinchi biznes markazi ochadi?')))}
+function invite(){if(!bot)return;tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent('https://t.me/'+bot+'?start='+code)+'&text='+encodeURIComponent(L('Кто первым откроет бизнес-центр в BoyAka?','BoyAka’da kim birinchi biznes markazi ochadi?')))}
 $('lang').onclick=()=>{uz=!uz;try{localStorage.tbLang=uz?'uz':'ru'}catch{}render()}
 function nightCard(){
  const k=s.night,h=L(' ч',' soat'),name=L(['Начальный','Бронзовый','Серебряный','Золотой','Платиновый','Бриллиантовый'],['Boshlang‘ich','Bronza','Kumush','Oltin','Platina','Olmos'])
