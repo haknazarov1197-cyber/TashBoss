@@ -3,3 +3,4 @@ firebase-admin
 uvicorn
 gunicorn
 httpx
+Pillow>=11.3

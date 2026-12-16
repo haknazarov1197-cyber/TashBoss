@@ -78,6 +78,7 @@ def test_api():
             h={'Origin':api.PLAY,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}
             assert c.options('/api',headers=h).headers['access-control-allow-origin']==api.PLAY
             assert c.options('/api',headers=dict(h,Origin='https://wrong.invalid')).status_code==400
+            test_cards(c,api,patch)
             obj={'a':'batch','i':{'id':'a'*32,'ops':[['daily',None],['buy',0],['start',0]]}}
             r=c.post('/api',json=obj)
             assert r.status_code==200,r.text
@@ -85,7 +86,7 @@ def test_api():
             assert c.post('/api',json=obj).json()['s']['l'][0]==1
             obj['i']['ops']=[['tap',None]]
             assert c.post('/api',json=obj).status_code==400
-            assert c.get('/health').json()['version']=='2.3'
+            assert c.get('/health').json()['version']=='2.4'
     print('API, CORS and repeat batches OK with mocked auth and storage')
 
 def test_new_features():
@@ -115,7 +116,7 @@ def test_new_features():
     for i in range(30):
      step(s,86400*i+201,'daily')
      step(s,86400*i+201,'daily')
-    assert s['days']==30 and s['gems']==57
+    assert s['days']==30 and s['gems']==57+5  # five weekly bronze rewards
     print('2.1 guide/garage/bundle/contract/calendar OK')
 
 def test_night():
@@ -140,7 +141,53 @@ def test_night():
     assert s['gems']==0
     print('Offline limits, migration and duplicate purchases OK')
 
+def test_leagues():
+    from economy import GOALS,AWARDS
+    s=fresh(0)
+    step(s,0,'load')
+    for k,goal in enumerate(GOALS):
+        s['weekly']=goal-1
+        step(s,2,'load')
+        assert s['weekTier']==k
+        s['weekly']=goal
+        for _ in range(2):step(s,3,'load')
+        assert s['gems']==sum(AWARDS[:k+1])
+    monday=4*86400-18000
+    step(s,monday-1,'load')
+    assert s['weekTier']==6
+    step(s,monday,'load')
+    assert not s['weekTier'] and not s['weekly'] and s['gems']==21
+    s['weekly']=GOALS[3]
+    step(s,monday+1,'load')
+    assert s['gems']==31
+    print('Weekly thresholds, repeat requests and Tashkent rollover OK')
+
+def test_cards(c,api,patch):
+    import io,base64,tempfile
+    from pathlib import Path
+    from PIL import Image
+    b=io.BytesIO()
+    Image.new('RGB',(1080,1920)).save(b,'JPEG')
+    payload={'data':'mock','image':base64.b64encode(b.getvalue()).decode(),'share':True}
+    with tempfile.TemporaryDirectory() as d,patch.object(api,'cards',Path(d)),patch.object(api.httpx,'post') as post,patch.object(api.threading,'Timer'):
+        post.return_value.json.return_value={'ok':True,'result':{'id':'test'}}
+        assert c.post('/card',json={'image':'abc'}).status_code==400
+        r=c.post('/card',json=payload)
+        assert r.status_code==200 and r.json()['id']=='test'
+        assert post.call_args.kwargs['json']['user_id']==1
+        url=r.json()['file'].split(api.BASE)[1]
+        res=c.get(url)
+        assert res.headers['content-disposition'].startswith('attachment')
+        assert res.headers['access-control-allow-origin']=='*'
+        assert Image.open(io.BytesIO(res.content)).size==(1080,1920)
+        assert c.head(url).status_code==200
+        import os
+        os.utime(next(Path(d).glob('*.jpg')),(1,1))
+        assert c.get(url).status_code==404
+        print('Card upload, prepared message mock, download and expiry OK')
+
 if __name__=='__main__':
+    test_leagues()
     test_night()
     test_new_features()
     test_rules()

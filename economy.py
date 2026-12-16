@@ -82,6 +82,16 @@ def event_index(s,t):
     count=sum(map(bool,s['l']))
     return (((t//900+17)*48271%2147483647)%count) if count else -1
 
+GOALS=(10000,1000000,100000000,10000000000,1000000000000,100000000000000)
+AWARDS=(1,2,3,4,5,6)
+
+def promote(s):
+    reached=sum(s['weekly']>=v for v in GOALS)
+    prev=s.get('weekTier',0)
+    if reached>prev:
+        s['gems']+=sum(AWARDS[prev:reached])
+    s['weekTier']=max(prev,reached)
+
 def step(s,t,a,i=None):
     for k,v in dict(items=0,bonus=0,plan=-1,end=0,region=-1,slot=-1,hot=-1,until=0,week=-1,weekly=0,
                     comboDay=-1,raised=0,solved=0,won=0,hint=-1).items():s.setdefault(k,v)
@@ -89,7 +99,7 @@ def step(s,t,a,i=None):
     s.setdefault('sales',[0]*12)
     t=max(t,s['t'])
     day=day_of(t)
-    if s['week']!=week_of(t):s.update(week=week_of(t),weekly=0)
+    if s['week']!=week_of(t):s.update(week=week_of(t),weekly=0,weekTier=0)
     if s['comboDay']!=day:s.update(comboDay=day,raised=0,solved=0,won=0,hint=-1)
     before=s['b']
     start_total=s['total']
@@ -132,6 +142,9 @@ def step(s,t,a,i=None):
             s['taps']+=cycles
     away=s['b']-before
     rate=sum(payout(s,j)//period(s,j) for j in range(12) if s['man'][j])
+    s['weekly']+=s['total']-start_total
+    start_total=s['total']
+    promote(s)
     if a=='night' and type(i) is int and i==tier and tier<len(FEES) and s['gems']>=FEES[tier]:
         s['gems']-=FEES[tier]
         s['night']+=1
@@ -233,6 +246,7 @@ def step(s,t,a,i=None):
         s['gems']+=5
         s['won']=1
     s['weekly']+=s['total']-start_total
+    promote(s)
     for key in ('b','total','weekly','run','taps'):
         if s[key]>9007199254740991:s[key]=float(s[key])
     return away

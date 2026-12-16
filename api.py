@@ -178,7 +178,7 @@ def ranks():
     return FileResponse(Path(__file__).with_name('ranks.webp'),media_type='image/webp')
 
 @app.get('/health')
-def health():return {'version':'2.3','service':'BoyAka','branding':brand_status,'TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
+def health():return {'version':'2.4','service':'BoyAka','branding':brand_status,'TashBoss_bot':hook_status,'legacy_main_app':legacy_main,'BoyakaGameBot':new_status}
 
 @app.post('/telegram/boyakagame')
 async def hook(request:Request):
@@ -280,6 +280,64 @@ def persist(uid,ref,t,a,i):
                 out['teams']={v.id:v.get('points') for v in week.collection('teams').stream()}
         except Exception:out['boardError']=True
     return out
+
+# Ephemeral card URLs shared across local web workers.
+import base64,io,tempfile
+from PIL import Image
+from fastapi.responses import Response
+cards=Path(tempfile.gettempdir())/'boyaka-cards'
+cards.mkdir(mode=0o700,exist_ok=True)
+
+@app.post('/card')
+def card(payload:dict):
+    uid,_=auth(payload.get('data'),int(time.time()))
+    raw=payload.get('image')
+    if not isinstance(raw,str) or len(raw)>2000000:raise HTTPException(413)
+    try:
+        with Image.open(io.BytesIO(base64.b64decode(raw,validate=True)),formats=['JPEG']) as im:
+            if im.size!=(1080,1920):raise ValueError()
+            buffer=io.BytesIO()
+            im.convert('RGB').save(buffer,'JPEG',quality=92)
+    except (ValueError,OSError,Image.DecompressionBombError):raise HTTPException(400)
+    now=time.time()
+    for old in cards.glob('*.jpg'):
+        try:
+            if now-old.stat().st_mtime>=600:old.unlink(missing_ok=True)
+        except FileNotFoundError:pass
+    if sum(1 for _ in cards.glob('*.jpg'))>=250:raise HTTPException(429)
+    key=secrets.token_hex(24)
+    path=cards/(key+'.jpg')
+    path.write_bytes(buffer.getvalue())
+    timer=threading.Timer(601,lambda:path.unlink(missing_ok=True))
+    timer.daemon=True
+    timer.start()
+    url=BASE+'/card/'+path.name
+    result={'view':url,'file':url+'?download=1'}
+    if payload.get('share') is True:
+        photo=dict(type='photo',id=key,photo_url=url,thumbnail_url=url,photo_width=1080,photo_height=1920,
+                   caption=('BoyAka’dagi dunyom' if payload.get('uz') else 'Мой мир в BoyAka')+' · @BoyakaGameBot')
+        try:
+            response=httpx.post(f'https://api.telegram.org/bot{NEW_TOKEN}/savePreparedInlineMessage',
+                json=dict(user_id=int(uid),result=photo,allow_user_chats=True,allow_bot_chats=True,
+                          allow_group_chats=True,allow_channel_chats=True),timeout=12).json()
+            if response.get('ok'):result['id']=response['result']['id']
+        except (KeyError,ValueError,httpx.HTTPError):pass
+    return result
+
+@app.api_route('/card/{key}.jpg',methods=['GET','HEAD'])
+def fetch_card(key:str,download:bool=False):
+    if not re.fullmatch('[a-f0-9]{48}',key):raise HTTPException(404)
+    path=cards/(key+'.jpg')
+    try:
+        if time.time()-path.stat().st_mtime>=600:
+            path.unlink(missing_ok=True)
+            raise HTTPException(404)
+        data=path.read_bytes()
+    except FileNotFoundError:raise HTTPException(404)
+    mode='attachment' if download else 'inline'
+    return Response(data,media_type='image/jpeg',headers={'Content-Disposition':mode+'; filename="BoyAka.jpg"',
+        'Access-Control-Allow-Origin':'*','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
+
 
 @app.post('/api')
 def play(payload:dict):

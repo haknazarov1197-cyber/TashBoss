@@ -19,3 +19,25 @@ Kichik somsoxonadan boshlang, menejer yollang va biznesingizni kengaytiring. Bir
 **Станет ли BYK криптовалютой?** Мы рассматриваем возможность выпустить токен BYK в будущем. Решение пока не принято. Сейчас BYK — только игровые очки. Их нельзя обменять на деньги. Накопленные очки не дают права на получение токенов в будущем.
 
 🎮 [O‘ynash · Играть](https://t.me/BoyakaGameBot)
+
+## BoyAka 2.4
+
+Иллюстрация — герой BoyAka с золотым кубком и кристаллами на фоне Ташкента.
+
+🇺🇿 **BoyAka 2.4 · Haftalik ligalar**
+
+🏆 Bir haftada 10 000 BYK ishlab topib, Bronza ligasiga chiqing. Oltita liganing barchasiga yetib borsangiz, jami 21 ta kristall olasiz. Kristallar avtomatik beriladi. Xaridlar natijangizni kamaytirmaydi.
+
+Har dushanba Toshkent vaqti bilan soat 00:00 da yangi hafta boshlanadi. Natijangizni «Vazifalar» bo‘limida ko‘ring.
+
+«Orqaga» tugmasi qo‘shildi. «Mening dunyom» kartasini ulashish va saqlash ham yangilandi.
+
+🇷🇺 **BoyAka 2.4 · Недельные лиги**
+
+🏆 Заработай за неделю 10 000 BYK, чтобы попасть в Бронзу. За все шесть лиг можно получить 21 кристалл. Награды начисляются автоматически, а покупки не снижают результат.
+
+Новая неделя начинается в понедельник в 00:00 по Ташкенту. Смотри свой прогресс в «Заданиях».
+
+Добавили кнопку «Назад» и обновили отправку и сохранение карточки «Мой мир».
+
+🎮 [O‘ynash · Играть](https://t.me/BoyakaGameBot)
